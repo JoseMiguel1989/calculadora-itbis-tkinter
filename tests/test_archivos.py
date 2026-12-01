@@ -2,6 +2,7 @@ import os
 import csv
 import tempfile
 import unittest
+from unittest.mock import patch
 from decimal import Decimal
 from datetime import datetime
 from archivos import (
@@ -10,6 +11,7 @@ from archivos import (
     obtener_detalles_factura,
     generar_texto_factura,
     guardar_factura,
+    guardar_factura_editada,
     obtener_nombre_factura,
     listar_facturas,
     leer_productos_factura,
@@ -1425,6 +1427,155 @@ class TestExportarFacturaCSV(unittest.TestCase):
             os.chdir(directorio_original)
 
         self.assertIsNone(resultado)
+
+class TestGuardarFacturaEditada(unittest.TestCase):
+
+    def setUp(self):
+
+        self.carpeta_temporal = tempfile.TemporaryDirectory()
+
+        self.addCleanup(self.carpeta_temporal.cleanup)
+
+        self.nombre_archivo = os.path.join(
+            self.carpeta_temporal.name,
+            "factura_1.txt"
+        )
+
+        self.contenido_original = "Contenido original de la factura"
+        self.contenido_editado = "Contenido actualizado de la factura"
+
+        with open(
+            self.nombre_archivo,
+            "w",
+            encoding="utf-8"
+        ) as archivo:
+
+            archivo.write(self.contenido_original)
+
+    def test_guardar_factura_editada_correctamente(self):
+
+        resultado = guardar_factura_editada(
+            self.contenido_editado,
+            self.nombre_archivo
+        )
+
+        self.assertTrue(resultado)
+
+        with open(
+            self.nombre_archivo,
+            "r",
+            encoding="utf-8"
+        ) as archivo:
+
+            contenido = archivo.read()
+
+        self.assertEqual(
+            contenido,
+            self.contenido_editado
+        )
+
+    def test_guardar_factura_editada_inexistente(self):
+
+        ruta_inexistente = os.path.join(
+            self.carpeta_temporal.name,
+            "factura_999.txt"
+        )
+
+        resultado = guardar_factura_editada(
+            self.contenido_editado,
+            ruta_inexistente
+        )
+
+        self.assertFalse(resultado)
+
+        self.assertFalse(
+            os.path.exists(ruta_inexistente)
+        )
+
+    def test_guardar_factura_editada_error_escritura(self):
+
+        with patch(
+            "archivos.os.fsync",
+            side_effect=OSError("Error de escritura simulado")
+        ):
+
+            resultado = guardar_factura_editada(
+                self.contenido_editado,
+                self.nombre_archivo
+            )
+
+        self.assertFalse(resultado)
+
+        with open(
+            self.nombre_archivo,
+            "r",
+            encoding="utf-8"
+        ) as archivo:
+
+            contenido = archivo.read()
+
+        self.assertEqual(
+            contenido,
+            self.contenido_original
+        )
+
+    def test_guardar_factura_editada_error_reemplazo(self):
+
+        with patch(
+            "archivos.os.replace",
+            side_effect=OSError("Error de reemplazo simulado")
+        ):
+
+            resultado = guardar_factura_editada(
+                self.contenido_editado,
+                self.nombre_archivo
+            )
+
+        self.assertFalse(resultado)
+
+        with open(
+            self.nombre_archivo,
+            "r",
+            encoding="utf-8"
+        ) as archivo:
+
+            contenido = archivo.read()
+
+        self.assertEqual(
+            contenido,
+            self.contenido_original
+        )
+
+    def test_guardar_factura_editada_limpieza_temporales(self):
+
+        resultado = guardar_factura_editada(
+            self.contenido_editado,
+            self.nombre_archivo
+        )
+
+        self.assertTrue(resultado)
+
+        self.assertEqual(
+            os.listdir(self.carpeta_temporal.name),
+            ["factura_1.txt"]
+        )
+
+        with patch(
+            "archivos.os.replace",
+            side_effect=OSError("Error simulado")
+        ):
+
+            resultado = guardar_factura_editada(
+                self.contenido_original,
+                self.nombre_archivo
+            )
+
+        self.assertFalse(resultado)
+
+        self.assertEqual(
+            os.listdir(self.carpeta_temporal.name),
+            ["factura_1.txt"]
+        )
 
 if __name__ == "__main__":
     unittest.main()

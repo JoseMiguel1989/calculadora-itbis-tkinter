@@ -1,5 +1,6 @@
 import os
 import csv
+import tempfile
 from decimal import Decimal
 from datetime import datetime
 
@@ -207,6 +208,48 @@ def guardar_factura(texto, nombre_archivo):
 
     except OSError:
         return False
+
+def guardar_factura_editada(texto, nombre_archivo):
+
+    archivo_temporal = None
+
+    try:
+        ruta_original = os.path.abspath(nombre_archivo)
+
+        if not os.path.isfile(ruta_original):
+            return False
+
+        directorio = os.path.dirname(ruta_original)
+
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            dir=directorio,
+            prefix=".factura_",
+            suffix=".tmp",
+            delete=False
+        ) as archivo:
+
+            archivo_temporal = archivo.name
+
+            archivo.write(texto)
+            archivo.flush()
+            os.fsync(archivo.fileno())
+
+        os.replace(archivo_temporal, ruta_original)
+
+        return True
+
+    except (OSError, UnicodeError):
+        return False
+
+    finally:
+        if archivo_temporal is not None:
+            try:
+                if os.path.exists(archivo_temporal):
+                    os.remove(archivo_temporal)
+            except OSError:
+                pass
 
 def buscar_factura(termino):
     facturas = listar_facturas()

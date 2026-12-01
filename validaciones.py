@@ -72,3 +72,25 @@ def obtener_numero(mensaje, minimo, maximo=None,
 
         except ValueError:
             print("Error: introduce un valor numérico válido.")
+
+def validar_nombre_producto(nombre):
+
+    if not isinstance(nombre, str):
+        return False
+
+    if not nombre.strip():
+        return False
+
+    if nombre.splitlines() != [nombre]:
+        return False
+
+    textos_reservados = (
+        "DETALLE DE PRODUCTOS",
+        "RESUMEN DE FACTURA"
+    )
+
+    for texto in textos_reservados:
+        if texto in nombre:
+            return False
+
+    return True

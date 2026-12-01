@@ -3,7 +3,11 @@ import unittest
 from decimal import Decimal
 from unittest.mock import patch
 
-from validaciones import obtener_decimal, obtener_numero
+from validaciones import (
+    obtener_decimal,
+    obtener_numero,
+    validar_nombre_producto
+)
 
 
 class TestObtenerDecimal(unittest.TestCase):
@@ -171,6 +175,112 @@ class TestObtenerNumero(unittest.TestCase):
 
         self.assertEqual(resultado, 3)
 
+class TestValidarNombreProducto(unittest.TestCase):
+
+    def test_acepta_nombre_normal(self):
+
+        self.assertTrue(
+            validar_nombre_producto("Cable HDMI")
+        )
+
+    def test_acepta_nombres_con_acentos_y_simbolos(self):
+
+        nombres = [
+            "Cámara digital",
+            'Monitor 24"',
+            "Cable USB-C",
+            "Ratón inalámbrico",
+            "Teclado RGB (V4.2)",
+            "Adaptador HDMI/USB"
+        ]
+
+        for nombre in nombres:
+
+            with self.subTest(nombre=nombre):
+
+                self.assertTrue(
+                    validar_nombre_producto(nombre)
+                )
+
+    def test_rechaza_nombre_vacio(self):
+
+        self.assertFalse(
+            validar_nombre_producto("")
+        )
+
+    def test_rechaza_nombre_solo_espacios(self):
+
+        self.assertFalse(
+            validar_nombre_producto("   ")
+        )
+
+    def test_rechaza_saltos_de_linea_internos(self):
+
+        nombres = [
+            "Cable\nHDMI",
+            "Cable\rHDMI",
+            "Cable\r\nHDMI"
+        ]
+
+        for nombre in nombres:
+
+            with self.subTest(nombre=nombre):
+
+                self.assertFalse(
+                    validar_nombre_producto(nombre)
+                )
+
+    def test_rechaza_saltos_de_linea_al_final(self):
+
+        nombres = [
+            "Cable HDMI\n",
+            "Cable HDMI\r",
+            "Cable HDMI\r\n"
+        ]
+
+        for nombre in nombres:
+
+            with self.subTest(nombre=nombre):
+
+                self.assertFalse(
+                    validar_nombre_producto(nombre)
+                )
+
+    def test_rechaza_encabezados_reservados(self):
+
+        nombres = [
+            "DETALLE DE PRODUCTOS",
+            "RESUMEN DE FACTURA",
+            "Cable DETALLE DE PRODUCTOS",
+            "Teclado RESUMEN DE FACTURA"
+        ]
+
+        for nombre in nombres:
+
+            with self.subTest(nombre=nombre):
+
+                self.assertFalse(
+                    validar_nombre_producto(nombre)
+                )
+
+    def test_rechaza_valores_no_textuales(self):
+
+        nombres = [
+            None,
+            123,
+            25.50,
+            True,
+            [],
+            {}
+        ]
+
+        for nombre in nombres:
+
+            with self.subTest(nombre=nombre):
+
+                self.assertFalse(
+                    validar_nombre_producto(nombre)
+                )
 
 if __name__ == "__main__":
     unittest.main()

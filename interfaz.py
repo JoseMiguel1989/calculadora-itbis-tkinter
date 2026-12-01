@@ -1,15 +1,18 @@
-
+﻿
 import tkinter as tk
 from tkinter import ttk, messagebox
 from decimal import Decimal, InvalidOperation
 
 from calculos import calcular_producto
+from validaciones import validar_nombre_producto
 from archivos import (
     generar_texto_factura,
     guardar_factura,
+    guardar_factura_editada,
     obtener_nombre_factura,
     listar_facturas,
     leer_factura,
+    leer_productos_factura,
     obtener_detalles_factura,
     buscar_factura,
     eliminar_factura,
@@ -37,7 +40,7 @@ class CalculadoraITBIS:
 
         self.productos = []
 
-        self.root.title("Calculadora de ITBIS - V4.1")
+        self.root.title("Calculadora de ITBIS - V4.2")
         self.root.geometry("1100x700")
         self.root.minsize(900, 600)
         self.root.configure(bg=COLOR_FONDO)
@@ -349,7 +352,7 @@ class CalculadoraITBIS:
 
         tk.Label(
             self.panel_lateral,
-            text="VERSIÓN 4.1",
+            text="VERSIÓN 4.2",
             bg=COLOR_LATERAL,
             fg="#9FB2CC",
             font=("Segoe UI", 8)
@@ -841,10 +844,11 @@ class CalculadoraITBIS:
 
         nombre = datos["nombre"]
 
-        if not nombre:
+        if not validar_nombre_producto(nombre):
             messagebox.showerror(
-                "Validación",
-                "El nombre del producto es obligatorio."
+                "Error",
+                "Introduce un nombre de producto válido, "
+                "sin saltos de línea ni encabezados reservados."
             )
             return
 
@@ -1153,7 +1157,7 @@ class CalculadoraITBIS:
         )
 
         self.tabla_facturas.heading(
-            "#0",
+            "factura",
             text="Factura"
         )
         self.tabla_facturas.heading(
@@ -1166,7 +1170,7 @@ class CalculadoraITBIS:
         )
 
         self.tabla_facturas.column(
-            "#0",
+            "factura",
             width=180,
             anchor="w"
         )
@@ -1197,6 +1201,16 @@ class CalculadoraITBIS:
 
         ttk.Button(
             self.area_contenido,
+            text="Editar factura",
+            command=self.editar_factura_seleccionada,
+            style="Primario.TButton"
+        ).pack(
+            anchor="e",
+            pady=5
+        )
+
+        ttk.Button(
+            self.area_contenido,
             text="Eliminar factura",
             command=self.eliminar_factura_seleccionada,
             style="Peligro.TButton"
@@ -1204,6 +1218,816 @@ class CalculadoraITBIS:
             anchor="e",
             pady=5
         )
+
+    def editar_factura_seleccionada(self):
+
+        seleccion = self.tabla_facturas.selection()
+
+        if not seleccion:
+            messagebox.showwarning(
+                "Editar factura",
+                "Selecciona una factura para editar."
+            )
+            return
+
+        valores = self.tabla_facturas.item(
+            seleccion[0],
+            "values"
+        )
+
+        nombre_archivo = valores[0]
+
+        productos = leer_productos_factura(nombre_archivo)
+
+        if productos is None:
+            messagebox.showerror(
+                "Editar factura",
+                "No fue posible recuperar los productos de la factura."
+            )
+            return
+
+        self.abrir_ventana_edicion(nombre_archivo, productos)
+
+    def abrir_ventana_edicion(self, nombre_archivo, productos):
+
+        productos_originales = [
+            producto.copy() for producto in productos
+        ]
+
+        ventana = tk.Toplevel(self.root)
+        ventana.title(f"Editar factura - {nombre_archivo}")
+        ventana.geometry("950x650")
+        ventana.minsize(800, 550)
+        ventana.configure(bg=COLOR_FONDO)
+
+        ventana.transient(self.root)
+        ventana.grab_set()
+
+        ttk.Label(
+            ventana,
+            text=f"Editar factura: {nombre_archivo}",
+            style="Titulo.TLabel"
+        ).pack(anchor="w", padx=25, pady=(20, 10))
+
+        contador_productos = tk.StringVar(
+            value=f"Productos en la factura: {len(productos)}"
+        )
+
+        subtotal_edicion = tk.StringVar(value="RD$ 0.00")
+        descuento_edicion = tk.StringVar(value="RD$ 0.00")
+        base_imponible_edicion = tk.StringVar(value="RD$ 0.00")
+        itbis_edicion = tk.StringVar(value="RD$ 0.00")
+        total_edicion = tk.StringVar(value="RD$ 0.00")
+
+        ttk.Label(
+            ventana,
+            textvariable=contador_productos,
+            style="Descripcion.TLabel"
+        ).pack(anchor="w", padx=25, pady=(0, 15))
+
+        tabla_frame = ttk.Frame(
+            ventana,
+            style="Tarjeta.TFrame",
+            padding=15
+        )
+
+        tabla_frame.pack(
+            fill="both",
+            expand=True,
+            padx=25,
+            pady=(0, 20)
+        )
+
+        columnas = (
+            "nombre",
+            "precio",
+            "cantidad",
+            "descuento"
+        )
+
+        tabla_edicion = ttk.Treeview(
+            tabla_frame,
+            columns=columnas,
+            show="headings",
+            height=4,
+            selectmode="browse"
+        )
+
+        tabla_edicion.heading("nombre", text="Producto")
+        tabla_edicion.heading("precio", text="Precio (RD$)")
+        tabla_edicion.heading("cantidad", text="Cantidad")
+        tabla_edicion.heading("descuento", text="Descuento (%)")
+
+        tabla_edicion.column("nombre", width=280, anchor="w")
+        tabla_edicion.column("precio", width=130, anchor="e")
+        tabla_edicion.column("cantidad", width=100, anchor="center")
+        tabla_edicion.column("descuento", width=130, anchor="e")
+
+        tabla_edicion.pack(fill="both", expand=True)
+
+        for indice, producto in enumerate(productos):
+
+            tabla_edicion.insert(
+                "",
+                "end",
+                iid=str(indice),
+                values=(
+                    producto["nombre"],
+                    f'{producto["precio"]:,.2f}',
+                    producto["cantidad"],
+                    f'{producto["descuento"]:.2f}%'
+                )
+            )
+
+        botones_edicion = ttk.Frame(ventana)
+
+        def recalcular_totales_edicion():
+
+            subtotal = Decimal("0.00")
+            descuento = Decimal("0.00")
+            base_imponible = Decimal("0.00")
+            itbis = Decimal("0.00")
+            total = Decimal("0.00")
+
+            for producto in productos:
+
+                resultado = calcular_producto(producto)
+
+                subtotal += resultado["subtotal"]
+                descuento += resultado["descuento"]
+                base_imponible += resultado["base_imponible"]
+                itbis += resultado["itbis"]
+                total += resultado["total"]
+
+            subtotal_edicion.set(f"RD$ {subtotal:,.2f}")
+            descuento_edicion.set(f"RD$ {descuento:,.2f}")
+            base_imponible_edicion.set(f"RD$ {base_imponible:,.2f}")
+            itbis_edicion.set(f"RD$ {itbis:,.2f}")
+            total_edicion.set(f"RD$ {total:,.2f}")
+
+            return {
+                "productos": productos,
+                "subtotal": subtotal,
+                "descuento": descuento,
+                "base_imponible": base_imponible,
+                "itbis": itbis,
+                "total": total
+            }
+
+        recalcular_totales_edicion()
+
+        def guardar_cambios_edicion():
+
+            if productos == productos_originales:
+
+                messagebox.showinfo(
+                    "Editar factura",
+                    "No hay cambios para guardar.",
+                    parent=ventana
+                )
+
+                return
+
+            confirmar = messagebox.askyesno(
+                "Guardar cambios",
+                f"¿Deseas guardar los cambios en {nombre_archivo}?",
+                parent=ventana
+            )
+
+            if not confirmar:
+                return
+
+            resultado = recalcular_totales_edicion()
+
+            texto = generar_texto_factura(resultado)
+
+            if guardar_factura_editada(texto, nombre_archivo):
+
+                messagebox.showinfo(
+                    "Editar factura",
+                    "Factura actualizada correctamente.",
+                    parent=ventana
+                )
+
+                self.actualizar_lista_facturas()
+
+                ventana.destroy()
+
+            else:
+
+                messagebox.showerror(
+                    "Error",
+                    "No fue posible guardar los cambios.",
+                    parent=ventana
+                )
+
+        def cancelar_edicion():
+
+            if productos != productos_originales:
+
+                confirmar = messagebox.askyesno(
+                    "Cancelar edición",
+                    "Hay cambios sin guardar.\n"
+                    "¿Deseas salir sin guardarlos?",
+                    parent=ventana
+                )
+
+                if not confirmar:
+                    return
+
+            ventana.destroy()
+
+        ventana.protocol(
+            "WM_DELETE_WINDOW",
+            cancelar_edicion
+        )
+
+        def modificar_producto():
+
+            seleccion = tabla_edicion.selection()
+
+            if not seleccion:
+                messagebox.showwarning(
+                    "Modificar producto",
+                    "Selecciona un producto de la tabla.",
+                    parent=ventana
+                )
+                return
+
+            indice = int(seleccion[0])
+            producto = productos[indice]
+
+            ventana_producto = tk.Toplevel(ventana)
+            ventana_producto.title("Modificar producto")
+            ventana_producto.geometry("500x550")
+            ventana_producto.minsize(450, 550)
+            ventana_producto.configure(bg=COLOR_FONDO)
+
+            ventana_producto.transient(ventana)
+            ventana_producto.grab_set()
+
+            ttk.Label(
+                ventana_producto,
+                text="Modificar producto",
+                style="Titulo.TLabel"
+            ).pack(anchor="w", padx=25, pady=(20, 10))
+
+            ttk.Label(
+                ventana_producto,
+                text=producto["nombre"],
+                style="Descripcion.TLabel"
+            ).pack(anchor="w", padx=25, pady=(0, 15))
+
+            formulario = ttk.Frame(
+                ventana_producto,
+                style="Tarjeta.TFrame",
+                padding=15
+            )
+
+            formulario.pack(
+                fill="x",
+                padx=25,
+                pady=(0, 15)
+            )
+
+            campos = [
+                ("Nombre del producto", "nombre"),
+                ("Precio unitario (RD$)", "precio"),
+                ("Cantidad", "cantidad"),
+                ("Descuento (%)", "descuento")
+            ]
+
+            entradas = {}
+
+            for fila, (titulo, clave) in enumerate(campos):
+
+                ttk.Label(
+                    formulario,
+                    text=titulo,
+                    style="Formulario.TLabel"
+                ).grid(
+                    row=fila,
+                    column=0,
+                    sticky="w",
+                    pady=8
+                )
+
+                entrada = ttk.Entry(formulario)
+
+                entrada.grid(
+                    row=fila,
+                    column=1,
+                    sticky="ew",
+                    padx=(15, 0),
+                    pady=8
+                )
+
+                entrada.insert(0, str(producto[clave]))
+
+                entradas[clave] = entrada
+
+            formulario.columnconfigure(1, weight=1)
+
+            def aplicar_cambios():
+
+                nombre = entradas["nombre"].get().strip()
+
+                if not validar_nombre_producto(nombre):
+                    messagebox.showerror(
+                        "Error",
+                        "Introduce un nombre de producto válido, "
+                        "sin saltos de línea ni encabezados reservados.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                try:
+                    precio = Decimal(
+                        entradas["precio"].get().strip().replace(",", ".")
+                    )
+
+                    cantidad = int(
+                        entradas["cantidad"].get().strip()
+                    )
+
+                    descuento = Decimal(
+                        entradas["descuento"].get().strip().replace(",", ".")
+                    )
+
+                except (InvalidOperation, ValueError):
+                    messagebox.showerror(
+                        "Validación",
+                        "Revisa el precio, la cantidad y el descuento.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                if not precio.is_finite() or precio <= 0:
+                    messagebox.showerror(
+                        "Validación",
+                        "El precio debe ser mayor que cero.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                if cantidad < 1:
+                    messagebox.showerror(
+                        "Validación",
+                        "La cantidad debe ser como mínimo 1.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                if not descuento.is_finite() or not Decimal("0") <= descuento <= Decimal("100"):
+                    messagebox.showerror(
+                        "Validación",
+                        "El descuento debe estar entre 0 y 100.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                productos[indice] = {
+                    "nombre": nombre,
+                    "precio": precio,
+                    "cantidad": cantidad,
+                    "descuento": descuento
+                }
+
+                tabla_edicion.item(
+                    str(indice),
+                    values=(
+                        nombre,
+                        f"{precio:,.2f}",
+                        cantidad,
+                        f"{descuento:.2f}%"
+                    )
+                )
+
+                recalcular_totales_edicion()
+
+                ventana_producto.destroy()
+                ventana.grab_set()
+
+            ttk.Button(
+                ventana_producto,
+                text="Aplicar cambios",
+                style="Primario.TButton",
+                command=aplicar_cambios
+            ).pack(anchor="e", padx=25, pady=(0, 10))
+
+            def cancelar_modificacion():
+
+                ventana_producto.destroy()
+                ventana.grab_set()
+
+            ttk.Button(
+                ventana_producto,
+                text="Cancelar",
+                style="Secundario.TButton",
+                command=cancelar_modificacion
+            ).pack(anchor="e", padx=25, pady=(0, 10))
+
+            ventana_producto.protocol(
+                "WM_DELETE_WINDOW",
+                cancelar_modificacion
+            )
+
+        def agregar_producto_edicion():
+
+            ventana_producto = tk.Toplevel(ventana)
+            ventana_producto.title("Agregar producto")
+            ventana_producto.geometry("500x550")
+            ventana_producto.minsize(450, 550)
+            ventana_producto.configure(bg=COLOR_FONDO)
+
+            ventana_producto.transient(ventana)
+            ventana_producto.grab_set()
+
+            ttk.Label(
+                ventana_producto,
+                text="Agregar producto",
+                style="Titulo.TLabel"
+            ).pack(anchor="w", padx=25, pady=(20, 10))
+
+            ttk.Label(
+                ventana_producto,
+                text="Introduce los datos del nuevo producto.",
+                style="Descripcion.TLabel"
+            ).pack(anchor="w", padx=25, pady=(0, 15))
+
+            formulario = ttk.Frame(
+                ventana_producto,
+                style="Tarjeta.TFrame",
+                padding=15
+            )
+
+            formulario.pack(
+                fill="x",
+                padx=25,
+                pady=(0, 15)
+            )
+
+            campos = [
+                ("Nombre del producto", "nombre"),
+                ("Precio unitario (RD$)", "precio"),
+                ("Cantidad", "cantidad"),
+                ("Descuento (%)", "descuento")
+            ]
+
+            entradas = {}
+
+            for fila, (titulo, clave) in enumerate(campos):
+
+                ttk.Label(
+                    formulario,
+                    text=titulo,
+                    style="Formulario.TLabel"
+                ).grid(
+                    row=fila,
+                    column=0,
+                    sticky="w",
+                    pady=8
+                )
+
+                entrada = ttk.Entry(formulario)
+
+                entrada.grid(
+                    row=fila,
+                    column=1,
+                    sticky="ew",
+                    padx=(15, 0),
+                    pady=8
+                )
+
+                entradas[clave] = entrada
+
+            formulario.columnconfigure(1, weight=1)
+
+            entradas["cantidad"].insert(0, "1")
+            entradas["descuento"].insert(0, "0")
+            entradas["nombre"].focus_set()
+
+            def guardar_nuevo_producto():
+
+                nombre = entradas["nombre"].get().strip()
+
+                if not validar_nombre_producto(nombre):
+                    messagebox.showerror(
+                        "Error",
+                        "Introduce un nombre de producto válido, "
+                        "sin saltos de línea ni encabezados reservados.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                try:
+                    precio = Decimal(
+                        entradas["precio"].get().strip().replace(",", ".")
+                    )
+
+                    cantidad = int(
+                        entradas["cantidad"].get().strip()
+                    )
+
+                    descuento = Decimal(
+                        entradas["descuento"].get().strip().replace(",", ".")
+                    )
+
+                except (InvalidOperation, ValueError):
+                    messagebox.showerror(
+                        "Validación",
+                        "Revisa el precio, la cantidad y el descuento.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                if not precio.is_finite() or precio <= 0:
+                    messagebox.showerror(
+                        "Validación",
+                        "El precio debe ser mayor que cero.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                if cantidad < 1:
+                    messagebox.showerror(
+                        "Validación",
+                        "La cantidad debe ser como mínimo 1.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                if not descuento.is_finite() or not Decimal("0") <= descuento <= Decimal("100"):
+                    messagebox.showerror(
+                        "Validación",
+                        "El descuento debe estar entre 0 y 100.",
+                        parent=ventana_producto
+                    )
+                    return
+
+                nuevo_producto = {
+                    "nombre": nombre,
+                    "precio": precio,
+                    "cantidad": cantidad,
+                    "descuento": descuento
+                }
+
+                productos.append(nuevo_producto)
+
+                contador_productos.set(
+                    f"Productos en la factura: {len(productos)}"
+                )
+
+                indice = len(productos) - 1
+
+                tabla_edicion.insert(
+                    "",
+                    "end",
+                    iid=str(indice),
+                    values=(
+                        nombre,
+                        f"{precio:,.2f}",
+                        cantidad,
+                        f"{descuento:.2f}%"
+                    )
+                )
+
+                recalcular_totales_edicion()
+
+                cerrar_ventana()
+
+            def cerrar_ventana():
+
+                ventana_producto.destroy()
+                ventana.grab_set()
+
+            ventana_producto.protocol(
+                "WM_DELETE_WINDOW",
+                cerrar_ventana
+            )
+
+            ttk.Button(
+                ventana_producto,
+                text="Agregar producto",
+                style="Primario.TButton",
+                command=guardar_nuevo_producto
+            ).pack(
+                anchor="e",
+                padx=25,
+                pady=(0, 10)
+            )
+
+            ttk.Button(
+                ventana_producto,
+                text="Cancelar",
+                style="Secundario.TButton",
+                command=cerrar_ventana
+            ).pack(
+                anchor="e",
+                padx=25,
+                pady=(0, 10)
+            )
+
+        def eliminar_producto_edicion():
+
+            seleccion = tabla_edicion.selection()
+
+            if not seleccion:
+                messagebox.showwarning(
+                    "Eliminar producto",
+                    "Selecciona un producto de la tabla.",
+                    parent=ventana
+                )
+                return
+
+            if len(productos) <= 1:
+                messagebox.showwarning(
+                    "Eliminar producto",
+                    "La factura debe contener al menos un producto.",
+                    parent=ventana
+                )
+                return
+
+            indice = int(seleccion[0])
+
+            producto = productos[indice]
+
+            confirmar = messagebox.askyesno(
+                "Eliminar producto",
+                f"¿Deseas eliminar el producto '{producto['nombre']}'?",
+                parent=ventana
+            )
+
+            if not confirmar:
+                return
+
+            productos.pop(indice)
+
+            for elemento in tabla_edicion.get_children():
+                tabla_edicion.delete(elemento)
+
+            for indice, producto in enumerate(productos):
+
+                tabla_edicion.insert(
+                    "",
+                    "end",
+                    iid=str(indice),
+                    values=(
+                        producto["nombre"],
+                        f'{producto["precio"]:,.2f}',
+                        producto["cantidad"],
+                        f'{producto["descuento"]:.2f}%'
+                    )
+                )
+
+            contador_productos.set(
+                f"Productos en la factura: {len(productos)}"
+            )
+
+            recalcular_totales_edicion()
+
+        botones_edicion.pack(
+            fill="x",
+            padx=25,
+            pady=(0, 20)
+        )
+
+        ttk.Button(
+            botones_edicion,
+            text="Modificar producto",
+            style="Primario.TButton",
+            command=modificar_producto
+        ).pack(side="left", padx=(0, 10))
+
+        ttk.Button(
+            botones_edicion,
+            text="Agregar producto",
+            style="Secundario.TButton",
+            command=agregar_producto_edicion
+        ).pack(side="left", padx=(0, 10))
+
+        ttk.Button(
+            botones_edicion,
+            text="Eliminar producto",
+            style="Peligro.TButton",
+            command=eliminar_producto_edicion
+        ).pack(side="left")
+
+        resumen_edicion = ttk.Frame(
+            ventana,
+            style="Tarjeta.TFrame",
+            padding=15
+        )
+
+        resumen_edicion.pack(
+            fill="x",
+            padx=25,
+            pady=(0, 15)
+        )
+
+        ttk.Label(
+            resumen_edicion,
+            text="Resumen de factura",
+            style="TarjetaTitulo.TLabel"
+        ).pack(
+            anchor="w",
+            pady=(0, 10)
+        )
+
+        filas_resumen = [
+            ("Subtotal", subtotal_edicion),
+            ("Descuentos", descuento_edicion),
+            ("Base imponible", base_imponible_edicion),
+            ("ITBIS (18 %)", itbis_edicion),
+            ("TOTAL A PAGAR", total_edicion)
+        ]
+
+        for titulo, variable in filas_resumen:
+
+            if titulo == "TOTAL A PAGAR":
+
+                fila_total = tk.Frame(
+                    resumen_edicion,
+                    bg="#DBEAFE"
+                )
+
+                fila_total.pack(
+                    fill="x",
+                    pady=(8, 0)
+                )
+
+                tk.Label(
+                    fila_total,
+                    text=titulo,
+                    bg="#DBEAFE",
+                    fg="#1E40AF",
+                    font=("Segoe UI", 12, "bold")
+                ).pack(
+                    side="left",
+                    padx=10,
+                    pady=5
+                )
+
+                tk.Label(
+                    fila_total,
+                    textvariable=variable,
+                    bg="#DBEAFE",
+                    fg="#1E40AF",
+                    font=("Segoe UI", 12, "bold")
+                ).pack(
+                    side="right",
+                    padx=10,
+                    pady=5
+                )
+
+                continue
+
+            fila = ttk.Frame(
+                resumen_edicion,
+                style="Tarjeta.TFrame"
+            )
+
+            fila.pack(
+                fill="x",
+                pady=3
+            )
+
+            ttk.Label(
+                fila,
+                text=titulo,
+                style="TarjetaTexto.TLabel"
+            ).pack(side="left")
+
+            tk.Label(
+                fila,
+                textvariable=variable,
+                bg=COLOR_BLANCO,
+                fg=COLOR_TEXTO,
+                font=("Segoe UI", 10, "bold"),
+                anchor="e"
+            ).pack(side="right")
+
+        acciones_edicion = ttk.Frame(ventana)
+
+        acciones_edicion.pack(
+            fill="x",
+            padx=25,
+            pady=(0, 15)
+        )
+
+        ttk.Button(
+            acciones_edicion,
+            text="Guardar cambios",
+            style="Primario.TButton",
+            command=guardar_cambios_edicion
+        ).pack(side="right")
+
+        ttk.Button(
+            acciones_edicion,
+            text="Cancelar edición",
+            style="Secundario.TButton",
+            command=cancelar_edicion
+        ).pack(side="right", padx=(0, 10))
 
     def actualizar_lista_facturas(self):
 
