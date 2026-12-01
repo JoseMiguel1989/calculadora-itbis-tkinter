@@ -1,0 +1,1492 @@
+
+import tkinter as tk
+from tkinter import ttk, messagebox
+from decimal import Decimal, InvalidOperation
+
+from calculos import calcular_producto
+from archivos import (
+    generar_texto_factura,
+    guardar_factura,
+    obtener_nombre_factura,
+    listar_facturas,
+    leer_factura,
+    obtener_detalles_factura,
+    buscar_factura,
+    eliminar_factura,
+    exportar_factura_csv,
+    exportar_reporte_csv
+)
+
+# ==============================
+# CONFIGURACIÓN DE LA APLICACIÓN
+# ==============================
+
+COLOR_FONDO = "#F3F5F8"
+COLOR_LATERAL = "#172B4D"
+COLOR_LATERAL_HOVER = "#263F61"
+COLOR_PRIMARIO = "#2563EB"
+COLOR_TEXTO = "#1E293B"
+COLOR_SECUNDARIO = "#64748B"
+COLOR_BLANCO = "#FFFFFF"
+
+
+class CalculadoraITBIS:
+
+    def __init__(self, root):
+        self.root = root
+
+        self.productos = []
+
+        self.root.title("Calculadora de ITBIS - V4.1")
+        self.root.geometry("1100x700")
+        self.root.minsize(900, 600)
+        self.root.configure(bg=COLOR_FONDO)
+
+        self.configurar_estilos()
+        self.crear_interfaz()
+        self.mostrar_inicio()
+
+    def configurar_estilos(self):
+        estilo = ttk.Style()
+
+        estilo.theme_use("clam")
+
+        estilo.configure(
+            "Tarjeta.TFrame",
+            background=COLOR_BLANCO
+        )
+
+        estilo.configure(
+            "Titulo.TLabel",
+            background=COLOR_FONDO,
+            foreground=COLOR_TEXTO,
+            font=("Segoe UI", 22, "bold")
+        )
+
+        estilo.configure(
+            "Descripcion.TLabel",
+            background=COLOR_FONDO,
+            foreground=COLOR_SECUNDARIO,
+            font=("Segoe UI", 10)
+        )
+
+        estilo.configure(
+            "TarjetaTitulo.TLabel",
+            background=COLOR_BLANCO,
+            foreground=COLOR_TEXTO,
+            font=("Segoe UI", 13, "bold")
+        )
+
+        estilo.configure(
+            "TarjetaTexto.TLabel",
+            background=COLOR_BLANCO,
+            foreground=COLOR_SECUNDARIO,
+            font=("Segoe UI", 9)
+        )
+
+
+        # BOTÓN PRINCIPAL
+        estilo.configure(
+            "Primario.TButton",
+            background=COLOR_PRIMARIO,
+            foreground=COLOR_BLANCO,
+            font=("Segoe UI", 10, "bold"),
+            padding=(14, 8),
+            borderwidth=0,
+            relief="flat"
+        )
+
+        estilo.map(
+            "Primario.TButton",
+            background=[
+                ("active", "#1D4ED8"),
+                ("pressed", "#1E40AF"),
+                ("disabled", "#CBD5E1")
+            ],
+            foreground=[
+                ("disabled", "#FFFFFF")
+            ]
+        )
+
+        # BOTÓN SECUNDARIO
+        estilo.configure(
+            "Secundario.TButton",
+            background="#E2E8F0",
+            foreground=COLOR_TEXTO,
+            font=("Segoe UI", 10),
+            padding=(14, 8),
+            borderwidth=0,
+            relief="flat"
+        )
+
+        estilo.map(
+            "Secundario.TButton",
+            background=[
+                ("active", "#CBD5E1"),
+                ("pressed", "#94A3B8")
+            ]
+        )
+
+        # BOTÓN DE PELIGRO
+        estilo.configure(
+            "Peligro.TButton",
+            background="#DC2626",
+            foreground=COLOR_BLANCO,
+            font=("Segoe UI", 10, "bold"),
+            padding=(14, 8),
+            borderwidth=0,
+            relief="flat"
+        )
+
+        estilo.map(
+            "Peligro.TButton",
+            background=[
+                ("active", "#B91C1C"),
+                ("pressed", "#991B1B")
+            ]
+        )
+
+        # ESTILO DE TABLAS
+        estilo.configure(
+            "Treeview",
+            background=COLOR_BLANCO,
+            foreground=COLOR_TEXTO,
+            rowheight=32,
+            font=("Segoe UI", 10),
+            fieldbackground=COLOR_BLANCO
+        )
+
+        estilo.configure(
+            "Treeview.Heading",
+            background=COLOR_LATERAL,
+            foreground=COLOR_BLANCO,
+            font=("Segoe UI", 10, "bold"),
+            padding=(8, 10),
+            relief="flat"
+        )
+
+        estilo.map(
+            "Treeview",
+            background=[
+                ("selected", COLOR_PRIMARIO)
+            ],
+            foreground=[
+                ("selected", COLOR_BLANCO)
+            ]
+        )
+
+                # ESTILO DE CAMPOS DE ENTRADA
+        estilo.configure(
+            "TEntry",
+            fieldbackground=COLOR_BLANCO,
+            foreground=COLOR_TEXTO,
+            padding=8,
+            font=("Segoe UI", 10)
+        )
+
+        estilo.map(
+            "TEntry",
+            bordercolor=[
+                ("focus", COLOR_PRIMARIO)
+            ],
+            lightcolor=[
+                ("focus", COLOR_PRIMARIO)
+            ],
+            darkcolor=[
+                ("focus", COLOR_PRIMARIO)
+            ]
+        )
+
+        # ESTILO DE LISTA DESPLEGABLE
+        estilo.configure(
+            "TCombobox",
+            fieldbackground=COLOR_BLANCO,
+            background=COLOR_BLANCO,
+            foreground=COLOR_TEXTO,
+            padding=8,
+            font=("Segoe UI", 10)
+        )
+
+        estilo.map(
+            "TCombobox",
+            fieldbackground=[
+                ("readonly", COLOR_BLANCO)
+            ],
+            foreground=[
+                ("readonly", COLOR_TEXTO)
+            ]
+        )
+
+        # ESTILO DE ETIQUETAS DEL FORMULARIO
+        estilo.configure(
+            "Formulario.TLabel",
+            background=COLOR_BLANCO,
+            foreground=COLOR_TEXTO,
+            font=("Segoe UI", 10, "bold")
+        )
+
+
+    def crear_interfaz(self):
+
+        # CONTENEDOR PRINCIPAL
+        self.contenedor = tk.Frame(
+            self.root,
+            bg=COLOR_FONDO
+        )
+
+        self.contenedor.pack(
+            fill="both",
+            expand=True
+        )
+
+        # PANEL LATERAL
+        self.panel_lateral = tk.Frame(
+            self.contenedor,
+            bg=COLOR_LATERAL,
+            width=230
+        )
+
+        self.panel_lateral.pack(
+            side="left",
+            fill="y"
+        )
+
+        self.panel_lateral.pack_propagate(False)
+
+        self.crear_panel_lateral()
+
+        # ÁREA PRINCIPAL
+        self.area_principal = tk.Frame(
+            self.contenedor,
+            bg=COLOR_FONDO
+        )
+
+        self.area_principal.pack(
+            side="right",
+            fill="both",
+            expand=True
+        )
+
+        self.crear_encabezado()
+
+        self.area_contenido = tk.Frame(
+            self.area_principal,
+            bg=COLOR_FONDO
+        )
+
+        self.area_contenido.pack(
+            fill="both",
+            expand=True,
+            padx=30,
+            pady=25
+        )
+
+    def crear_panel_lateral(self):
+
+        # IDENTIDAD DE LA APLICACIÓN
+        encabezado = tk.Frame(
+            self.panel_lateral,
+            bg=COLOR_LATERAL
+        )
+
+        encabezado.pack(
+            fill="x",
+            padx=20,
+            pady=(30, 35)
+        )
+
+        tk.Label(
+            encabezado,
+            text="▦",
+            bg=COLOR_LATERAL,
+            fg=COLOR_BLANCO,
+            font=("Segoe UI", 28, "bold")
+        ).pack(anchor="w")
+
+        tk.Label(
+            encabezado,
+            text="CALCULADORA",
+            bg=COLOR_LATERAL,
+            fg=COLOR_BLANCO,
+            font=("Segoe UI", 13, "bold")
+        ).pack(anchor="w")
+
+        tk.Label(
+            encabezado,
+            text="Sistema de gestión de ITBIS",
+            bg=COLOR_LATERAL,
+            fg="#B8C7DA",
+            font=("Segoe UI", 8)
+        ).pack(anchor="w", pady=(4, 0))
+
+        # NAVEGACIÓN
+        tk.Label(
+            self.panel_lateral,
+            text="MENÚ PRINCIPAL",
+            bg=COLOR_LATERAL,
+            fg="#9FB2CC",
+            font=("Segoe UI", 8, "bold")
+        ).pack(anchor="w", padx=20, pady=(0, 12))
+
+        opciones = [
+            ("⌂", "Inicio", self.mostrar_inicio),
+            ("＋", "Nueva factura", self.mostrar_nueva_factura),
+            ("▤", "Facturas guardadas", self.mostrar_facturas),
+            ("⌕", "Buscar factura", self.mostrar_busqueda),
+            ("▧", "Exportar CSV", self.mostrar_exportacion),
+            ("⚙", "Configuración", self.mostrar_configuracion)
+        ]
+
+        for icono, texto, comando in opciones:
+            self.crear_boton_menu(icono, texto, comando)
+
+        # PIE DEL PANEL
+        tk.Frame(
+            self.panel_lateral,
+            bg="#40536D",
+            height=1
+        ).pack(fill="x", padx=20, pady=(20, 12))
+
+        tk.Label(
+            self.panel_lateral,
+            text="VERSIÓN 4.1",
+            bg=COLOR_LATERAL,
+            fg="#9FB2CC",
+            font=("Segoe UI", 8)
+        ).pack(anchor="w", padx=20)
+
+    def crear_boton_menu(self, icono, texto, comando):
+
+        boton = tk.Button(
+            self.panel_lateral,
+            text=f"  {icono}    {texto}",
+            command=comando,
+            bg=COLOR_LATERAL,
+            fg=COLOR_BLANCO,
+            activebackground=COLOR_LATERAL_HOVER,
+            activeforeground=COLOR_BLANCO,
+            font=("Segoe UI", 10),
+            anchor="w",
+            relief="flat",
+            bd=0,
+            padx=15,
+            pady=12,
+            cursor="hand2"
+        )
+
+        boton.pack(
+            fill="x",
+            padx=10,
+            pady=2
+        )
+
+        boton.bind(
+            "<Enter>",
+            lambda evento: boton.configure(
+                bg=COLOR_LATERAL_HOVER
+            )
+        )
+
+        boton.bind(
+            "<Leave>",
+            lambda evento: boton.configure(
+                bg=COLOR_LATERAL
+            )
+        )
+
+    def crear_encabezado(self):
+
+        encabezado = tk.Frame(
+            self.area_principal,
+            bg=COLOR_BLANCO,
+            height=65
+        )
+
+        encabezado.pack(fill="x")
+        encabezado.pack_propagate(False)
+
+        tk.Label(
+            encabezado,
+            text="Sistema de facturación",
+            bg=COLOR_BLANCO,
+            fg=COLOR_TEXTO,
+            font=("Segoe UI", 11, "bold")
+        ).pack(
+            side="left",
+            padx=30
+        )
+
+        tk.Label(
+            encabezado,
+            text="ITBIS 18%",
+            bg=COLOR_BLANCO,
+            fg=COLOR_PRIMARIO,
+            font=("Segoe UI", 10, "bold")
+        ).pack(
+            side="right",
+            padx=30
+        )
+
+    def limpiar_contenido(self):
+
+        for widget in self.area_contenido.winfo_children():
+            widget.destroy()
+
+    def mostrar_inicio(self):
+
+        self.limpiar_contenido()
+
+        # CONTENEDOR DESPLAZABLE
+        ttk.Label(
+            self.area_contenido,
+            text="Bienvenido",
+            style="Titulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            self.area_contenido,
+            text="Administra tus facturas y cálculos de ITBIS.",
+            style="Descripcion.TLabel"
+        ).pack(anchor="w", pady=(5, 25))
+
+        self.crear_tarjeta(
+            "Nueva factura",
+            "Registra productos, cantidades y descuentos.",
+            "Crear una nueva factura"
+        )
+
+        self.crear_tarjeta(
+            "Facturas guardadas",
+            "Consulta y administra tus facturas.",
+            "Gestionar facturas"
+        )
+
+        self.crear_tarjeta(
+            "Exportación de datos",
+            "Genera archivos CSV de tus facturas.",
+            "Consultar exportaciones"
+        )
+
+    def crear_tarjeta(self, titulo, descripcion, accion):
+
+        tarjeta = ttk.Frame(
+            self.area_contenido,
+            style="Tarjeta.TFrame",
+            padding=20
+        )
+
+        tarjeta.pack(
+            fill="x",
+            pady=8
+        )
+
+        ttk.Label(
+            tarjeta,
+            text=titulo,
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            tarjeta,
+            text=descripcion,
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w", pady=(7, 12))
+
+        ttk.Button(
+            tarjeta,
+            text=accion,
+            command=lambda: self.mostrar_mensaje(titulo)
+        ).pack(anchor="w")
+
+    def mostrar_mensaje(self, seccion):
+        self.mostrar_seccion(
+            seccion,
+            "Esta funcionalidad se incorporará en una próxima etapa."
+        )
+
+    def mostrar_seccion(self, titulo, descripcion):
+
+        self.limpiar_contenido()
+
+        ttk.Label(
+            self.area_contenido,
+            text=titulo,
+            style="Titulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            self.area_contenido,
+            text=descripcion,
+            style="Descripcion.TLabel"
+        ).pack(anchor="w", pady=(8, 20))
+
+    
+    def mostrar_nueva_factura(self):
+
+        self.limpiar_contenido()
+
+        # CONTENEDOR DESPLAZABLE
+        contenedor_scroll = tk.Canvas(
+            self.area_contenido,
+            bg=COLOR_FONDO,
+            highlightthickness=0
+        )
+        contenedor_scroll.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        barra_scroll = ttk.Scrollbar(
+            self.area_contenido,
+            orient="vertical",
+            command=contenedor_scroll.yview
+        )
+        barra_scroll.pack(side="right", fill="y")
+
+        contenedor_scroll.configure(
+            yscrollcommand=barra_scroll.set
+        )
+
+        contenido_factura = ttk.Frame(contenedor_scroll)
+
+        ventana_scroll = contenedor_scroll.create_window(
+            (0, 0),
+            window=contenido_factura,
+            anchor="nw"
+        )
+
+        contenido_factura.bind(
+            "<Configure>",
+            lambda evento: contenedor_scroll.configure(
+                scrollregion=contenedor_scroll.bbox("all")
+            )
+        )
+
+        contenedor_scroll.bind(
+            "<Configure>",
+            lambda evento: contenedor_scroll.itemconfigure(
+                ventana_scroll,
+                width=evento.width
+            )
+        )
+
+        ttk.Label(
+            contenido_factura,
+            text="Nueva factura",
+            style="Titulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            contenido_factura,
+            text="Registra los productos y calcula los importes de la factura.",
+            style="Descripcion.TLabel"
+        ).pack(anchor="w", pady=(5, 10))
+
+        self.productos = []
+
+        # FORMULARIO DE PRODUCTOS
+        formulario = ttk.Frame(
+            contenido_factura,
+            style="Tarjeta.TFrame",
+            padding=12
+        )
+        formulario.pack(fill="x", pady=(0, 10))
+
+        campos = [
+            ("Nombre del producto", "nombre"),
+            ("Precio unitario (RD$)", "precio"),
+            ("Cantidad", "cantidad"),
+            ("Descuento (%)", "descuento")
+        ]
+
+        self.campos_producto = {}
+
+        for columna, (titulo, clave) in enumerate(campos):
+            contenedor = ttk.Frame(
+                formulario,
+                style="Tarjeta.TFrame"
+            )
+            contenedor.grid(
+                row=0,
+                column=columna,
+                padx=5,
+                sticky="ew"
+            )
+
+            ttk.Label(
+                contenedor,
+                text=titulo,
+                style="Formulario.TLabel"
+            ).pack(anchor="w", pady=(0, 5))
+
+            entrada = ttk.Entry(contenedor, width=10)
+            entrada.pack(fill="x")
+
+            entrada.bind(
+                "<Return>",
+                lambda evento: self.agregar_producto()
+            )
+
+            self.campos_producto[clave] = entrada
+
+        self.campos_producto["cantidad"].insert(0, "1")
+        self.campos_producto["descuento"].insert(0, "0")
+        self.campos_producto["nombre"].focus_set()
+
+        # DISTRIBUCIÓN PROPORCIONAL DEL FORMULARIO
+        formulario.columnconfigure(0, weight=4)
+        formulario.columnconfigure(1, weight=2)
+        formulario.columnconfigure(2, weight=1)
+        formulario.columnconfigure(3, weight=1)
+
+        ttk.Button(
+            formulario,
+            text="＋ Agregar producto",
+            command=self.agregar_producto,
+            style="Primario.TButton"
+        ).grid(
+            row=1,
+            column=0,
+            columnspan=4,
+            sticky="e",
+            padx=5,
+            pady=(15, 0)
+        )
+
+        # TABLA DE PRODUCTOS
+        tabla_frame = ttk.Frame(
+            contenido_factura,
+            style="Tarjeta.TFrame",
+            padding=12
+        )
+        tabla_frame.pack(fill="x", expand=False, pady=(0, 8))
+
+        ttk.Label(
+            tabla_frame,
+            text="Productos registrados",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w", pady=(0, 10))
+
+        columnas = (
+            "nombre",
+            "precio",
+            "cantidad",
+            "descuento",
+            "subtotal",
+            "itbis",
+            "total"
+        )
+
+        # CONTENEDOR DE LA TABLA DE PRODUCTOS
+        contenedor_tabla = ttk.Frame(
+            tabla_frame,
+            style="Tarjeta.TFrame"
+        )
+
+        contenedor_tabla.pack(fill="both", expand=True)
+
+        self.tabla_productos = ttk.Treeview(
+            contenedor_tabla,
+            columns=columnas,
+            show="headings",
+            height=3
+        )
+
+        encabezados = {
+            "nombre": "Producto",
+            "precio": "Precio",
+            "cantidad": "Cantidad",
+            "descuento": "Desc. %",
+            "subtotal": "Subtotal",
+            "itbis": "ITBIS",
+            "total": "Total"
+        }
+
+        anchos = {
+            "nombre": 150,
+            "precio": 95,
+            "cantidad": 70,
+            "descuento": 75,
+            "subtotal": 100,
+            "itbis": 90,
+            "total": 100
+        }
+
+        for columna in columnas:
+            self.tabla_productos.heading(
+                columna,
+                text=encabezados[columna]
+            )
+
+            self.tabla_productos.column(
+                columna,
+                width=anchos[columna],
+                anchor="w" if columna == "nombre" else "e",
+                stretch=True
+            )
+
+        self.tabla_productos.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        # BARRA DE DESPLAZAMIENTO DE PRODUCTOS
+        barra_productos = ttk.Scrollbar(
+            contenedor_tabla,
+            orient="vertical",
+            command=self.tabla_productos.yview
+        )
+
+        barra_productos.pack(
+            side="right",
+            fill="y"
+        )
+
+        self.tabla_productos.configure(
+            yscrollcommand=barra_productos.set
+        )
+
+        ttk.Button(
+            tabla_frame,
+            text="Quitar producto seleccionado",
+            command=self.quitar_producto,
+            style="Peligro.TButton"
+        ).pack(anchor="e", pady=(10, 0))
+
+        # RESUMEN DE FACTURA
+        resumen = ttk.Frame(
+            contenido_factura,
+            style="Tarjeta.TFrame",
+            padding=10
+        )
+        resumen.pack(fill="x")
+
+        ttk.Label(
+            resumen,
+            text="Resumen de factura",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w", pady=(0, 10))
+
+        self.resumen_vars = {}
+
+        conceptos = [
+            ("subtotal", "Subtotal"),
+            ("descuento", "Descuentos"),
+            ("base", "Base imponible"),
+            ("itbis", "ITBIS (18 %)"),
+            ("total", "TOTAL A PAGAR")
+        ]
+
+        for clave, titulo in conceptos:
+
+            if clave == "total":
+                fila = tk.Frame(
+                    resumen,
+                    bg="#DBEAFE",
+                    padx=12,
+                    pady=10
+                )
+                fila.pack(fill="x", pady=(5, 2))
+
+                color_texto = "#1E40AF"
+                fuente = ("Segoe UI", 12, "bold")
+
+            else:
+                fila = ttk.Frame(
+                    resumen,
+                    style="Tarjeta.TFrame"
+                )
+                fila.pack(fill="x", pady=4)
+
+                color_texto = COLOR_TEXTO
+                fuente = ("Segoe UI", 10, "bold")
+
+            tk.Label(
+                fila,
+                text=titulo,
+                background="#DBEAFE" if clave == "total" else COLOR_BLANCO,
+                foreground=color_texto,
+                font=fuente
+            ).pack(side="left")
+
+            variable = tk.StringVar(value="RD$ 0.00")
+            self.resumen_vars[clave] = variable
+
+            tk.Label(
+                fila,
+                textvariable=variable,
+                background="#DBEAFE" if clave == "total" else COLOR_BLANCO,
+                foreground=color_texto,
+                font=fuente
+            ).pack(side="right")
+
+        ttk.Button(
+            resumen,
+            text="Guardar factura",
+            command=self.guardar_factura,
+            style="Primario.TButton"
+        ).pack(
+            anchor="e",
+            pady=(15, 0)
+        )
+
+    def agregar_producto(self):
+
+        datos = {
+            clave: entrada.get().strip()
+            for clave, entrada in self.campos_producto.items()
+        }
+
+        nombre = datos["nombre"]
+
+        if not nombre:
+            messagebox.showerror(
+                "Validación",
+                "El nombre del producto es obligatorio."
+            )
+            return
+
+        try:
+            precio = Decimal(
+                datos["precio"].replace(",", ".")
+            )
+
+            cantidad = int(datos["cantidad"])
+
+            descuento = Decimal(
+                datos["descuento"].replace(",", ".")
+            )
+
+        except (InvalidOperation, ValueError):
+            messagebox.showerror(
+                "Validación",
+                "Revisa el precio, la cantidad y el descuento."
+            )
+            return
+
+        if not precio.is_finite() or precio <= 0:
+            messagebox.showerror(
+                "Validación",
+                "El precio debe ser mayor que cero."
+            )
+            return
+
+        if cantidad < 1:
+            messagebox.showerror(
+                "Validación",
+                "La cantidad debe ser como mínimo 1."
+            )
+            return
+
+        if not descuento.is_finite() or not Decimal("0") <= descuento <= Decimal("100"):
+            messagebox.showerror(
+                "Validación",
+                "El descuento debe estar entre 0 y 100."
+            )
+            return
+
+        producto = {
+            "nombre": nombre,
+            "precio": precio,
+            "cantidad": cantidad,
+            "descuento": descuento
+        }
+
+        self.productos.append(producto)
+
+        self.actualizar_tabla_productos()
+
+        for entrada in self.campos_producto.values():
+            entrada.delete(0, tk.END)
+
+        self.campos_producto["cantidad"].insert(0, "1")
+        self.campos_producto["descuento"].insert(0, "0")
+
+        self.campos_producto["nombre"].focus()
+
+    def actualizar_tabla_productos(self):
+
+        for elemento in self.tabla_productos.get_children():
+            self.tabla_productos.delete(elemento)
+
+        # COLORES ALTERNOS DE LAS FILAS
+        self.tabla_productos.tag_configure(
+            "fila_impar",
+            background="#FFFFFF"
+        )
+
+        self.tabla_productos.tag_configure(
+            "fila_par",
+            background="#F1F5F9"
+        )    
+
+        subtotal_general = Decimal("0.00")
+        descuento_general = Decimal("0.00")
+        base_general = Decimal("0.00")
+        itbis_general = Decimal("0.00")
+        total_general = Decimal("0.00")
+
+        for indice, producto in enumerate(self.productos):
+
+            resultado = calcular_producto(producto)
+
+            self.tabla_productos.insert(
+                "",
+                "end",
+                iid=str(indice),
+                values=(
+                    resultado["nombre"],
+                    f'{producto["precio"]:,.2f}',
+                    producto["cantidad"],
+                    f'{producto["descuento"]:,.2f}',
+                    f'{resultado["subtotal"]:,.2f}',
+                    f'{resultado["itbis"]:,.2f}',
+                    f'{resultado["total"]:,.2f}'
+                ),
+                tags=(
+                    "fila_impar" if indice % 2 == 0 else "fila_par",
+                )
+            )
+
+            subtotal_general += resultado["subtotal"]
+            descuento_general += resultado["descuento"]
+            base_general += resultado["base_imponible"]
+            itbis_general += resultado["itbis"]
+            total_general += resultado["total"]
+
+        totales = {
+            "subtotal": subtotal_general,
+            "descuento": descuento_general,
+            "base": base_general,
+            "itbis": itbis_general,
+            "total": total_general
+        }
+
+        for clave, importe in totales.items():
+            self.resumen_vars[clave].set(
+                f"RD$ {importe:,.2f}"
+            )
+
+    def quitar_producto(self):
+
+        seleccion = self.tabla_productos.selection()
+
+        if not seleccion:
+            messagebox.showwarning(
+                "Productos",
+                "Selecciona un producto de la tabla."
+            )
+            return
+
+        indice = int(seleccion[0])
+
+        self.productos.pop(indice)
+
+        self.actualizar_tabla_productos()
+
+    def guardar_factura(self):
+
+        if not self.productos:
+            messagebox.showwarning(
+                "Factura",
+                "Agrega al menos un producto antes de guardar."
+            )
+            return
+
+        subtotal = Decimal("0.00")
+        descuento = Decimal("0.00")
+        base_imponible = Decimal("0.00")
+        itbis = Decimal("0.00")
+        total = Decimal("0.00")
+
+        for producto in self.productos:
+            resultado = calcular_producto(producto)
+
+            subtotal += resultado["subtotal"]
+            descuento += resultado["descuento"]
+            base_imponible += resultado["base_imponible"]
+            itbis += resultado["itbis"]
+            total += resultado["total"]
+
+        factura = {
+            "nombre": "Factura de productos",
+            "productos": self.productos,
+            "subtotal": subtotal,
+            "descuento": descuento,
+            "base_imponible": base_imponible,
+            "itbis": itbis,
+            "total": total
+        }
+
+        texto = generar_texto_factura(factura)
+        nombre_archivo = obtener_nombre_factura()
+
+        if guardar_factura(texto, nombre_archivo):
+            messagebox.showinfo(
+                "Factura guardada",
+                f"La factura se guardó correctamente como:\n{nombre_archivo}"
+            )
+        else:
+            messagebox.showerror(
+                "Error",
+                "No fue posible guardar la factura."
+            )    
+
+    def ver_factura(self):
+
+        seleccion = self.tabla_facturas.selection()
+
+        if not seleccion:
+            messagebox.showwarning(
+                "Facturas",
+                "Selecciona una factura de la tabla."
+            )
+            return
+
+        valores = self.tabla_facturas.item(
+            seleccion[0],
+            "values"
+        )
+
+        nombre_archivo = valores[0]
+
+        contenido = leer_factura(nombre_archivo)
+
+        if contenido is None:
+            messagebox.showerror(
+                "Error",
+                "No fue posible leer la factura."
+            )
+            return
+
+        ventana = tk.Toplevel()
+        ventana.title(f"Consultar factura - {nombre_archivo}")
+        ventana.geometry("650x550")
+        ventana.minsize(500, 400)
+
+        texto = tk.Text(
+            ventana,
+            wrap="word",
+            font=("Consolas", 10),
+            padx=15,
+            pady=15
+        )
+
+        texto.pack(
+            fill="both",
+            expand=True,
+            padx=10,
+            pady=10
+        )
+
+        texto.insert("1.0", contenido)
+        texto.config(state="disabled")
+
+    def eliminar_factura_seleccionada(self):
+
+        seleccion = self.tabla_facturas.selection()
+
+        if not seleccion:
+            messagebox.showwarning(
+                "Facturas",
+                "Selecciona una factura de la tabla."
+            )
+            return
+
+        valores = self.tabla_facturas.item(
+            seleccion[0],
+            "values"
+        )
+
+        nombre_archivo = valores[0]
+
+        confirmar = messagebox.askyesno(
+            "Confirmar eliminación",
+            f"¿Estás seguro de que deseas eliminar {nombre_archivo}?"
+        )
+
+        if not confirmar:
+            return
+
+        if eliminar_factura(nombre_archivo):
+
+            messagebox.showinfo(
+                "Factura eliminada",
+                f"La factura {nombre_archivo} se eliminó correctamente."
+            )
+
+            self.actualizar_lista_facturas()
+
+        else:
+
+            messagebox.showerror(
+                "Error",
+                "No fue posible eliminar la factura."
+            )    
+
+    def mostrar_facturas(self):
+        self.limpiar_contenido()
+
+        titulo = ttk.Label(
+            self.area_contenido,
+            text="Facturas guardadas",
+            style="Titulo.TLabel"
+        )
+        titulo.pack(anchor="w", pady=(0, 20))
+
+        descripcion = ttk.Label(
+            self.area_contenido,
+            text="Consulta las facturas que has guardado."
+        )
+        descripcion.pack(anchor="w", pady=(0, 15))
+
+        tabla_frame = ttk.Frame(self.area_contenido)
+        tabla_frame.pack(fill="both", expand=True)
+
+        self.tabla_facturas = ttk.Treeview(
+            tabla_frame,
+            columns=("factura", "fecha", "tamano"),
+            show="headings",
+            height=12
+        )
+
+        self.tabla_facturas.heading(
+            "#0",
+            text="Factura"
+        )
+        self.tabla_facturas.heading(
+            "fecha",
+            text="Fecha de modificación"
+        )
+        self.tabla_facturas.heading(
+            "tamano",
+            text="Tamaño"
+        )
+
+        self.tabla_facturas.column(
+            "#0",
+            width=180,
+            anchor="w"
+        )
+        self.tabla_facturas.column(
+            "fecha",
+            width=200,
+            anchor="center"
+        )
+        self.tabla_facturas.column(
+            "tamano",
+            width=120,
+            anchor="center"
+        )
+
+        self.tabla_facturas.pack(fill="both", expand=True)
+
+        self.actualizar_lista_facturas()
+
+        ttk.Button(
+            self.area_contenido,
+            text="Ver factura",
+            command=self.ver_factura,
+            style="Secundario.TButton"
+        ).pack(
+            anchor="e",
+            pady=15
+        )
+
+        ttk.Button(
+            self.area_contenido,
+            text="Eliminar factura",
+            command=self.eliminar_factura_seleccionada,
+            style="Peligro.TButton"
+        ).pack(
+            anchor="e",
+            pady=5
+        )
+
+    def actualizar_lista_facturas(self):
+
+        # Limpiar la tabla
+        for elemento in self.tabla_facturas.get_children():
+            self.tabla_facturas.delete(elemento)
+
+        # Obtener las facturas guardadas
+        facturas = listar_facturas()
+
+        # Recorrer las facturas
+        for nombre_archivo in facturas:
+
+            detalles = obtener_detalles_factura(nombre_archivo)
+
+            if detalles is None:
+                continue
+
+            fecha = detalles["fecha_modificacion"].strftime(
+                "%d/%m/%Y %H:%M"
+            )
+
+            tamano = f'{detalles["tamano"] / 1024:.2f} KB'
+
+            self.tabla_facturas.insert(
+                "",
+                "end",
+                values=(
+                    detalles["nombre"],
+                    fecha,
+                    tamano
+                )
+            )    
+
+    def mostrar_busqueda(self):
+        self.limpiar_contenido()
+
+        titulo = ttk.Label(
+            self.area_contenido,
+            text="Buscar factura",
+            style="Titulo.TLabel"
+        )
+        titulo.pack(anchor="w", pady=(0, 20))
+
+        descripcion = ttk.Label(
+            self.area_contenido,
+            text="Introduce el nombre o número de la factura."
+        )
+        descripcion.pack(anchor="w", pady=(0, 15))
+
+        busqueda_frame = ttk.Frame(self.area_contenido)
+        busqueda_frame.pack(fill="x", pady=(0, 20))
+
+        self.entrada_busqueda = ttk.Entry(
+            busqueda_frame,
+            width=40
+        )
+        self.entrada_busqueda.pack(
+            side="left",
+            fill="x",
+            expand=True,
+            padx=(0, 10)
+        )
+
+        ttk.Button(
+            busqueda_frame,
+            text="Buscar",
+            command=self.ejecutar_busqueda,
+            style="Primario.TButton"
+        ).pack(side="left")
+
+        tabla_frame = ttk.Frame(self.area_contenido)
+        tabla_frame.pack(fill="both", expand=True)
+
+        self.tabla_facturas = ttk.Treeview(
+            tabla_frame,
+            columns=("factura",),
+            show="headings",
+            height=12
+        )
+
+        self.tabla_facturas.heading(
+            "factura",
+            text="Factura encontrada"
+        )
+
+        self.tabla_facturas.column(
+            "factura",
+            width=250,
+            anchor="center"
+        )
+
+        self.tabla_facturas.pack(
+            fill="both",
+            expand=True
+        )
+
+        ttk.Button(
+            self.area_contenido,
+            text="Ver factura",
+            command=self.ver_factura,
+            style="Secundario.TButton"
+        ).pack(
+            anchor="e",
+            pady=15
+        )
+
+    def ejecutar_busqueda(self):
+
+        termino = self.entrada_busqueda.get().strip()
+
+        if not termino:
+            messagebox.showwarning(
+                "Buscar factura",
+                "Introduce el nombre o número de una factura."
+            )
+            return
+
+        # Limpiar resultados anteriores
+        for elemento in self.tabla_facturas.get_children():
+            self.tabla_facturas.delete(elemento)
+
+        resultados = buscar_factura(termino)
+
+        if not resultados:
+            messagebox.showinfo(
+                "Búsqueda",
+                "No se encontraron facturas con ese criterio."
+            )
+            return
+
+        for nombre_archivo in resultados:
+            self.tabla_facturas.insert(
+                "",
+                "end",
+                values=(nombre_archivo,)
+            )
+
+    def mostrar_exportacion(self):
+        self.limpiar_contenido()
+
+        titulo = ttk.Label(
+            self.area_contenido,
+            text="Exportar archivos CSV",
+            style="Titulo.TLabel"
+        )
+        titulo.pack(anchor="w", pady=(0, 20))
+
+        descripcion = ttk.Label(
+            self.area_contenido,
+            text="Selecciona el tipo de exportación que deseas realizar."
+        )
+        descripcion.pack(anchor="w", pady=(0, 25))
+
+        individual_frame = ttk.LabelFrame(
+            self.area_contenido,
+            text="Exportación individual",
+            padding=20
+        )
+        individual_frame.pack(
+            fill="x",
+            pady=(0, 20)
+        )
+
+        ttk.Label(
+            individual_frame,
+            text="Exporta los productos de una factura específica."
+        ).pack(anchor="w", pady=(0, 12))
+
+        ttk.Button(
+            individual_frame,
+            text="Seleccionar factura y exportar",
+            command=self.seleccionar_factura_csv,
+            style="Primario.TButton"
+        ).pack(anchor="w")
+
+        reporte_frame = ttk.LabelFrame(
+            self.area_contenido,
+            text="Reporte consolidado",
+            padding=20
+        )
+        reporte_frame.pack(fill="x")
+
+        ttk.Label(
+            reporte_frame,
+            text="Exporta los productos de todas las facturas guardadas."
+        ).pack(anchor="w", pady=(0, 12))
+
+        ttk.Button(
+            reporte_frame,
+            text="Exportar todas las facturas",
+            command=self.exportar_todas_facturas,
+            style="Primario.TButton"
+        ).pack(anchor="w")
+
+    def seleccionar_factura_csv(self):
+
+        facturas = listar_facturas()
+
+        if not facturas:
+            messagebox.showwarning(
+                "Exportar CSV",
+                "No hay facturas guardadas para exportar."
+            )
+            return
+
+        ventana = tk.Toplevel(self.root)
+        ventana.title("Seleccionar factura")
+        ventana.geometry("400x300")
+        ventana.resizable(False, False)
+
+        ttk.Label(
+            ventana,
+            text="Selecciona la factura que deseas exportar:"
+        ).pack(pady=15)
+
+        lista = ttk.Combobox(
+            ventana,
+            values=facturas,
+            state="readonly",
+            width=30
+        )
+        lista.pack(pady=10)
+
+        lista.current(0)
+
+        def exportar():
+
+            nombre_archivo = lista.get()
+
+            ruta_csv = exportar_factura_csv(nombre_archivo)
+
+            if ruta_csv is None:
+                messagebox.showerror(
+                    "Error",
+                    "No fue posible exportar la factura.",
+                    parent=ventana
+                )
+                return
+
+            messagebox.showinfo(
+                "Exportación completada",
+                f"Factura exportada correctamente:\n{ruta_csv}",
+                parent=ventana
+            )
+
+            ventana.destroy()
+
+        ttk.Button(
+            ventana,
+            text="Exportar factura",
+            command=exportar,
+            style="Primario.TButton"
+        ).pack(pady=20)
+
+    def exportar_todas_facturas(self):
+
+        ruta_csv = exportar_reporte_csv()
+
+        if ruta_csv is None:
+            messagebox.showwarning(
+                "Exportar reporte",
+                "No hay facturas disponibles o no fue posible generar el reporte."
+            )
+            return
+
+        messagebox.showinfo(
+            "Exportación completada",
+            f"Reporte consolidado exportado correctamente:\n{ruta_csv}"
+        )                
+
+    def mostrar_configuracion(self):
+        self.mostrar_mensaje("Configuración")
+
+
+# ==============================
+# INICIO DE LA APLICACIÓN
+# ==============================
+
+if __name__ == "__main__":
+
+    ventana = tk.Tk()
+
+    aplicacion = CalculadoraITBIS(ventana)
+
+    ventana.mainloop()
