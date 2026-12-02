@@ -1,9 +1,10 @@
-﻿
-import tkinter as tk
-from tkinter import ttk, messagebox
+﻿import tkinter as tk
+from tkinter import ttk, messagebox, filedialog
 from decimal import Decimal, InvalidOperation
+from pathlib import Path
 
 from calculos import calcular_producto
+from exportacion_pdf import exportar_factura_pdf
 from validaciones import validar_nombre_producto
 from archivos import (
     generar_texto_factura,
@@ -40,7 +41,7 @@ class CalculadoraITBIS:
 
         self.productos = []
 
-        self.root.title("Calculadora de ITBIS - V4.2")
+        self.root.title("Calculadora de ITBIS - V4.3")
         self.root.geometry("1100x700")
         self.root.minsize(900, 600)
         self.root.configure(bg=COLOR_FONDO)
@@ -352,7 +353,7 @@ class CalculadoraITBIS:
 
         tk.Label(
             self.panel_lateral,
-            text="VERSIÓN 4.2",
+            text="VERSIÓN 4.3",
             bg=COLOR_LATERAL,
             fg="#9FB2CC",
             font=("Segoe UI", 8)
@@ -1186,37 +1187,123 @@ class CalculadoraITBIS:
         )
 
         self.tabla_facturas.pack(fill="both", expand=True)
-
         self.actualizar_lista_facturas()
 
+        botones_frame = ttk.Frame(self.area_contenido)
+        botones_frame.pack(
+            side="bottom",
+            fill="x",
+            pady=(10, 5),
+            before=tabla_frame
+        )
+
         ttk.Button(
-            self.area_contenido,
+            botones_frame,
             text="Ver factura",
             command=self.ver_factura,
             style="Secundario.TButton"
         ).pack(
-            anchor="e",
-            pady=15
+            side="left",
+            expand=True,
+            fill="x",
+            padx=3
         )
 
         ttk.Button(
-            self.area_contenido,
+            botones_frame,
             text="Editar factura",
             command=self.editar_factura_seleccionada,
             style="Primario.TButton"
         ).pack(
-            anchor="e",
-            pady=5
+            side="left",
+            expand=True,
+            fill="x",
+            padx=3
         )
 
         ttk.Button(
-            self.area_contenido,
+            botones_frame,
+            text="Exportar PDF",
+            command=self.exportar_factura_pdf_seleccionada,
+            style="Primario.TButton"
+        ).pack(
+            side="left",
+            expand=True,
+            fill="x",
+            padx=3
+        )
+
+        ttk.Button(
+            botones_frame,
             text="Eliminar factura",
             command=self.eliminar_factura_seleccionada,
             style="Peligro.TButton"
         ).pack(
-            anchor="e",
-            pady=5
+            side="left",
+            expand=True,
+            fill="x",
+            padx=3
+        )
+
+
+    def exportar_factura_pdf_seleccionada(self):
+
+        seleccion = self.tabla_facturas.selection()
+
+        if not seleccion:
+            messagebox.showwarning(
+                "Exportar PDF",
+                "Selecciona una factura para exportar."
+            )
+            return
+
+        valores = self.tabla_facturas.item(
+            seleccion[0],
+            "values"
+        )
+
+        nombre_archivo = valores[0]
+
+        ruta_destino = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Guardar factura en PDF",
+            initialfile=f"{Path(nombre_archivo).stem}.pdf",
+            defaultextension=".pdf",
+            confirmoverwrite=False,
+            filetypes=[
+                ("Documentos PDF", "*.pdf")
+            ]
+        )
+
+        if not ruta_destino:
+            return
+
+        if Path(ruta_destino).exists():
+            messagebox.showwarning(
+                "Archivo existente",
+                "Ya existe un archivo con ese nombre.\n"
+                "Selecciona un nombre diferente para evitar sobrescribirlo.",
+                parent=self.root
+            )
+            return
+
+        resultado = exportar_factura_pdf(
+            nombre_archivo,
+            ruta_destino
+        )
+
+        if not resultado:
+            messagebox.showerror(
+                "Error de exportación",
+                "No fue posible generar el documento PDF.",
+                parent=self.root
+            )
+            return
+
+        messagebox.showinfo(
+            "Exportación completada",
+            f"El PDF se generó correctamente:\n{ruta_destino}",
+            parent=self.root
         )
 
     def editar_factura_seleccionada(self):

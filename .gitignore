@@ -15,6 +15,10 @@ calculadora-itbis-python/
 
 # Facturas de prueba y generadas localmente
 factura*.txt
+factura*.pdf
+
+# Archivos temporales de exportación PDF
+.factura_*.pdf
 
 # Archivos de práctica
 practica_archivos.py
@@ -30,3 +34,8 @@ interfaz_antes_scroll.py
 interfaz_V4_1_respaldo.py
 interfaz_V4_respaldo.py
 README_V3_9_respaldo.md
+# Documentos PDF de prueba
+prueba_reportlab.pdf
+
+# Archivos de pruebas de exportacion PDF V4.3
+pruebas_pdf_v43/

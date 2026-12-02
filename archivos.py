@@ -30,7 +30,7 @@ def leer_factura(nombre_archivo):
 
         return contenido
 
-    except OSError:
+    except (OSError, UnicodeDecodeError):
         return None
 
 def leer_productos_factura(nombre_archivo):
