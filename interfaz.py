@@ -50,6 +50,10 @@ class CalculadoraITBIS:
 
         self.productos = []
 
+        # ESTADO DE LA PANTALLA DE CONFIGURACION
+        self.configuracion_activa = False
+        self.campos_configuracion = {}
+
         self.root.title("Calculadora de ITBIS - V4.3")
         self.root.geometry("1100x700")
         self.root.minsize(900, 600)
@@ -61,6 +65,11 @@ class CalculadoraITBIS:
         self.configurar_estilos()
         self.crear_interfaz()
         self.mostrar_inicio()
+
+        self.root.protocol(
+            "WM_DELETE_WINDOW",
+            self.cerrar_aplicacion
+        )
 
         if advertencia:
             messagebox.showwarning(
@@ -394,12 +403,26 @@ class CalculadoraITBIS:
             font=("Segoe UI", 8)
         ).pack(anchor="w", padx=20)
 
+    def navegar_seccion(self, comando):
+
+        if not self.confirmar_salida_configuracion():
+            return
+
+        comando()
+
+    def cerrar_aplicacion(self):
+
+        if not self.confirmar_salida_configuracion():
+            return
+
+        self.root.destroy()
+
     def crear_boton_menu(self, icono, texto, comando):
 
         boton = tk.Button(
             self.panel_lateral,
             text=f"  {icono}    {texto}",
-            command=comando,
+            command=lambda: self.navegar_seccion(comando),
             bg=COLOR_LATERAL,
             fg=COLOR_BLANCO,
             activebackground=COLOR_LATERAL_HOVER,
@@ -467,6 +490,9 @@ class CalculadoraITBIS:
         )
 
     def limpiar_contenido(self):
+
+        self.configuracion_activa = False
+        self.campos_configuracion = {}
 
         for widget in self.area_contenido.winfo_children():
             widget.destroy()
@@ -2425,6 +2451,8 @@ class CalculadoraITBIS:
 
         self.limpiar_contenido()
 
+        self.configuracion_activa = True
+
         # CONTENEDOR DESPLAZABLE
         contenedor_scroll = tk.Canvas(
             self.area_contenido,
@@ -2855,6 +2883,39 @@ class CalculadoraITBIS:
             command=self.restaurar_configuracion_interfaz
         ).pack(side="left")
 
+    def hay_cambios_configuracion(self):
+
+        if not self.configuracion_activa:
+            return False
+
+        for seccion, campos in self.campos_configuracion.items():
+
+            for clave, variable in campos.items():
+
+                valor_actual = variable.get()
+                valor_guardado = self.configuracion[seccion][clave]
+
+                if isinstance(valor_actual, str):
+                    valor_guardado = str(valor_guardado)
+
+                if valor_actual != valor_guardado:
+                    return True
+
+        return False
+
+    def confirmar_salida_configuracion(self):
+
+        if not self.hay_cambios_configuracion():
+            return True
+
+        return messagebox.askyesno(
+            "Cambios sin guardar",
+            "Tienes cambios de configuración sin guardar.\n\n"
+            "¿Deseas continuar y descartar los cambios?",
+            parent=self.root,
+            default=messagebox.NO
+        )
+
     def recopilar_configuracion(self):
 
         campos = self.campos_configuracion
@@ -2935,6 +2996,16 @@ class CalculadoraITBIS:
 
         return configuracion
 
+    def sincronizar_campos_configuracion(self):
+
+        for seccion, campos in self.campos_configuracion.items():
+
+            for clave, variable in campos.items():
+
+                variable.set(
+                    self.configuracion[seccion][clave]
+                )
+
     def guardar_configuracion_interfaz(self):
 
         configuracion = self.recopilar_configuracion()
@@ -2966,6 +3037,8 @@ class CalculadoraITBIS:
             return
 
         self.configuracion = configuracion
+
+        self.sincronizar_campos_configuracion()
 
         messagebox.showinfo(
             "Configuración guardada",
@@ -3002,13 +3075,7 @@ class CalculadoraITBIS:
 
         self.configuracion = configuracion
 
-        for seccion, campos in self.campos_configuracion.items():
-
-            for clave, variable in campos.items():
-
-                variable.set(
-                    configuracion[seccion][clave]
-                )
+        self.sincronizar_campos_configuracion()
 
         messagebox.showinfo(
             "Configuración restaurada",
