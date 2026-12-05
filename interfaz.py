@@ -1,4 +1,4 @@
-﻿import tkinter as tk
+import tkinter as tk
 from tkinter import ttk, messagebox, filedialog
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -6,6 +6,15 @@ from pathlib import Path
 from calculos import calcular_producto
 from exportacion_pdf import exportar_factura_pdf
 from validaciones import validar_nombre_producto
+from configuracion import (
+    cargar_configuracion,
+    guardar_configuracion,
+    restaurar_configuracion,
+    validar_datos_negocio,
+    validar_preferencias_pdf,
+    validar_preferencias_exportacion,
+    validar_preferencias_generales
+)
 from archivos import (
     generar_texto_factura,
     guardar_factura,
@@ -46,10 +55,19 @@ class CalculadoraITBIS:
         self.root.minsize(900, 600)
         self.root.configure(bg=COLOR_FONDO)
 
+        # CARGA DE CONFIGURACION
+        self.configuracion, advertencia = cargar_configuracion()
+
         self.configurar_estilos()
         self.crear_interfaz()
         self.mostrar_inicio()
 
+        if advertencia:
+            messagebox.showwarning(
+                "Configuración",
+                advertencia,
+                parent=self.root
+            )
     def configurar_estilos(self):
         estilo = ttk.Style()
 
@@ -227,6 +245,23 @@ class CalculadoraITBIS:
             background=COLOR_BLANCO,
             foreground=COLOR_TEXTO,
             font=("Segoe UI", 10, "bold")
+        )
+
+        # ESTILO DE CASILLAS DE CONFIGURACION
+        estilo.configure(
+            "Configuracion.TCheckbutton",
+            background=COLOR_BLANCO,
+            foreground=COLOR_TEXTO,
+            font=("Segoe UI", 10),
+            padding=4
+        )
+
+        estilo.map(
+            "Configuracion.TCheckbutton",
+            background=[
+                ("active", COLOR_BLANCO),
+                ("!active", COLOR_BLANCO)
+            ]
         )
 
 
@@ -2387,7 +2422,611 @@ class CalculadoraITBIS:
         )                
 
     def mostrar_configuracion(self):
-        self.mostrar_mensaje("Configuración")
+
+        self.limpiar_contenido()
+
+        # CONTENEDOR DESPLAZABLE
+        contenedor_scroll = tk.Canvas(
+            self.area_contenido,
+            bg=COLOR_FONDO,
+            highlightthickness=0
+        )
+
+        barra_scroll = ttk.Scrollbar(
+            self.area_contenido,
+            orient="vertical",
+            command=contenedor_scroll.yview
+        )
+
+        barra_scroll.pack(
+            side="right",
+            fill="y"
+        )
+
+        contenedor_scroll.pack(
+            side="left",
+            fill="both",
+            expand=True
+        )
+
+        contenedor_scroll.configure(
+            yscrollcommand=barra_scroll.set
+        )
+
+        contenido_configuracion = tk.Frame(
+            contenedor_scroll,
+            bg=COLOR_FONDO
+        )
+
+        ventana_scroll = contenedor_scroll.create_window(
+            (0, 0),
+            window=contenido_configuracion,
+            anchor="nw"
+        )
+
+        contenido_configuracion.bind(
+            "<Configure>",
+            lambda evento: contenedor_scroll.configure(
+                scrollregion=contenedor_scroll.bbox("all")
+            )
+        )
+
+        contenedor_scroll.bind(
+            "<Configure>",
+            lambda evento: contenedor_scroll.itemconfigure(
+                ventana_scroll,
+                width=evento.width
+            )
+        )
+
+        ttk.Label(
+            contenido_configuracion,
+            text="Configuración",
+            style="Titulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            contenido_configuracion,
+            text="Personaliza las preferencias del sistema.",
+            style="Descripcion.TLabel"
+        ).pack(anchor="w", pady=(5, 20))
+
+        self.contenido_configuracion = contenido_configuracion
+        self.campos_configuracion = {}
+
+        # DATOS DEL NEGOCIO
+        tarjeta_negocio = ttk.Frame(
+            contenido_configuracion,
+            style="Tarjeta.TFrame",
+            padding=20
+        )
+
+        tarjeta_negocio.pack(
+            fill="x",
+            pady=(0, 15)
+        )
+
+        ttk.Label(
+            tarjeta_negocio,
+            text="Datos del negocio",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            tarjeta_negocio,
+            text="Información comercial para las facturas PDF.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w", pady=(5, 15))
+
+        campos_negocio = [
+            ("Nombre del negocio", "nombre"),
+            ("RNC", "rnc"),
+            ("Dirección", "direccion"),
+            ("Teléfono", "telefono"),
+            ("Correo electrónico", "correo")
+        ]
+
+        self.campos_configuracion["negocio"] = {}
+
+        for etiqueta, clave in campos_negocio:
+
+            ttk.Label(
+                tarjeta_negocio,
+                text=etiqueta,
+                style="Formulario.TLabel"
+            ).pack(anchor="w", pady=(0, 5))
+
+            variable = tk.StringVar(
+                master=self.root,
+                value=self.configuracion["negocio"][clave]
+            )
+
+            entrada = ttk.Entry(
+                tarjeta_negocio,
+                textvariable=variable
+            )
+
+            entrada.pack(
+                fill="x",
+                pady=(0, 12)
+            )
+
+            self.campos_configuracion["negocio"][clave] = variable
+
+        ttk.Label(
+            tarjeta_negocio,
+            text="Todos los campos son opcionales.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w")
+
+        # PREFERENCIAS PDF
+        tarjeta_pdf = ttk.Frame(
+            contenido_configuracion,
+            style="Tarjeta.TFrame",
+            padding=20
+        )
+
+        tarjeta_pdf.pack(
+            fill="x",
+            pady=(0, 15)
+        )
+
+        ttk.Label(
+            tarjeta_pdf,
+            text="Preferencias PDF",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            tarjeta_pdf,
+            text="Personaliza la presentación de las facturas exportadas.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w", pady=(5, 15))
+
+        self.campos_configuracion["pdf"] = {}
+
+        mostrar_datos = tk.BooleanVar(
+            master=self.root,
+            value=self.configuracion["pdf"]["mostrar_datos_negocio"]
+        )
+
+        ttk.Checkbutton(
+            tarjeta_pdf,
+            text="Mostrar datos del negocio en el PDF",
+            variable=mostrar_datos,
+            style="Configuracion.TCheckbutton"
+        ).pack(anchor="w", pady=(0, 15))
+
+        self.campos_configuracion["pdf"][
+            "mostrar_datos_negocio"
+        ] = mostrar_datos
+
+        campos_pdf = [
+            ("Título del documento", "titulo"),
+            ("Mensaje de pie de página", "mensaje_pie")
+        ]
+
+        for etiqueta, clave in campos_pdf:
+
+            ttk.Label(
+                tarjeta_pdf,
+                text=etiqueta,
+                style="Formulario.TLabel"
+            ).pack(anchor="w", pady=(0, 5))
+
+            variable = tk.StringVar(
+                master=self.root,
+                value=self.configuracion["pdf"][clave]
+            )
+
+            ttk.Entry(
+                tarjeta_pdf,
+                textvariable=variable
+            ).pack(fill="x", pady=(0, 12))
+
+            self.campos_configuracion["pdf"][clave] = variable
+
+        ttk.Label(
+            tarjeta_pdf,
+            text="El mensaje de pie de página es opcional.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w")
+
+        # PREFERENCIAS DE EXPORTACION
+        tarjeta_exportacion = ttk.Frame(
+            contenido_configuracion,
+            style="Tarjeta.TFrame",
+            padding=20
+        )
+
+        tarjeta_exportacion.pack(
+            fill="x",
+            pady=(0, 15)
+        )
+
+        ttk.Label(
+            tarjeta_exportacion,
+            text="Preferencias de exportación",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            tarjeta_exportacion,
+            text="Configura las ubicaciones de los archivos exportados.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w", pady=(5, 15))
+
+        self.campos_configuracion["exportacion"] = {}
+
+        campos_exportacion = [
+            ("Carpeta de exportación PDF", "carpeta_pdf"),
+            ("Carpeta de exportación CSV", "carpeta_csv")
+        ]
+
+        for etiqueta, clave in campos_exportacion:
+
+            ttk.Label(
+                tarjeta_exportacion,
+                text=etiqueta,
+                style="Formulario.TLabel"
+            ).pack(anchor="w", pady=(0, 5))
+
+            fila = ttk.Frame(
+                tarjeta_exportacion,
+                style="Tarjeta.TFrame"
+            )
+
+            fila.pack(fill="x", pady=(0, 12))
+
+            variable = tk.StringVar(
+                master=self.root,
+                value=self.configuracion["exportacion"][clave]
+            )
+
+            ttk.Button(
+                fila,
+                text="Examinar",
+                style="Secundario.TButton",
+                command=lambda var=variable: (
+                    self.seleccionar_carpeta_configuracion(var)
+                )
+            ).pack(side="right", padx=(10, 0))
+
+            ttk.Entry(
+                fila,
+                textvariable=variable
+            ).pack(side="left", fill="x", expand=True)
+
+            self.campos_configuracion["exportacion"][clave] = variable
+
+        abrir_pdf = tk.BooleanVar(
+            master=self.root,
+            value=self.configuracion["exportacion"][
+                "abrir_pdf_automaticamente"
+            ]
+        )
+
+        ttk.Checkbutton(
+            tarjeta_exportacion,
+            text="Abrir automáticamente el PDF después de exportarlo",
+            variable=abrir_pdf,
+            style="Configuracion.TCheckbutton"
+        ).pack(anchor="w", pady=(5, 12))
+
+        self.campos_configuracion["exportacion"][
+            "abrir_pdf_automaticamente"
+        ] = abrir_pdf
+
+        ttk.Label(
+            tarjeta_exportacion,
+            text="La carpeta PDF puede dejarse vacía.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w")
+
+        # PREFERENCIAS GENERALES
+        tarjeta_general = ttk.Frame(
+            contenido_configuracion,
+            style="Tarjeta.TFrame",
+            padding=20
+        )
+
+        tarjeta_general.pack(
+            fill="x",
+            pady=(0, 15)
+        )
+
+        ttk.Label(
+            tarjeta_general,
+            text="Preferencias generales",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            tarjeta_general,
+            text="Personaliza los valores iniciales de los nuevos productos.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w", pady=(5, 15))
+
+        self.campos_configuracion["general"] = {}
+
+        fila_general = ttk.Frame(
+            tarjeta_general,
+            style="Tarjeta.TFrame"
+        )
+
+        fila_general.pack(fill="x", pady=(0, 12))
+
+        campos_generales = [
+            ("Cantidad inicial", "cantidad_inicial"),
+            ("Descuento inicial (%)", "descuento_inicial")
+        ]
+
+        for columna, (etiqueta, clave) in enumerate(
+            campos_generales
+        ):
+
+            contenedor = ttk.Frame(
+                fila_general,
+                style="Tarjeta.TFrame"
+            )
+
+            contenedor.grid(
+                row=0,
+                column=columna,
+                sticky="ew",
+                padx=(0, 10) if columna == 0 else (10, 0)
+            )
+
+            fila_general.columnconfigure(
+                columna,
+                weight=1,
+                uniform="general"
+            )
+
+            ttk.Label(
+                contenedor,
+                text=etiqueta,
+                style="Formulario.TLabel"
+            ).pack(anchor="w", pady=(0, 5))
+
+            variable = tk.StringVar(
+                master=self.root,
+                value=str(
+                    self.configuracion["general"][clave]
+                )
+            )
+
+            ttk.Entry(
+                contenedor,
+                textvariable=variable,
+                width=10
+            ).pack(fill="x")
+
+            self.campos_configuracion["general"][clave] = variable
+
+        ttk.Label(
+            tarjeta_general,
+            text="Cantidad mínima: 1. Descuento permitido: 0 a 100%.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w")
+
+        # ADMINISTRAR CONFIGURACION
+        tarjeta_acciones = ttk.Frame(
+            contenido_configuracion,
+            style="Tarjeta.TFrame",
+            padding=20
+        )
+
+        tarjeta_acciones.pack(
+            fill="x",
+            pady=(0, 20)
+        )
+
+        ttk.Label(
+            tarjeta_acciones,
+            text="Administrar configuración",
+            style="TarjetaTitulo.TLabel"
+        ).pack(anchor="w")
+
+        ttk.Label(
+            tarjeta_acciones,
+            text="Guarda tus preferencias o recupera los valores originales.",
+            style="TarjetaTexto.TLabel"
+        ).pack(anchor="w", pady=(5, 15))
+
+        botones_configuracion = ttk.Frame(
+            tarjeta_acciones,
+            style="Tarjeta.TFrame"
+        )
+
+        botones_configuracion.pack(fill="x")
+
+        ttk.Button(
+            botones_configuracion,
+            text="Guardar configuración",
+            style="Primario.TButton",
+            command=self.guardar_configuracion_interfaz
+        ).pack(side="left", padx=(0, 10))
+
+        ttk.Button(
+            botones_configuracion,
+            text="Restaurar valores predeterminados",
+            style="Secundario.TButton",
+            command=self.restaurar_configuracion_interfaz
+        ).pack(side="left")
+
+    def recopilar_configuracion(self):
+
+        campos = self.campos_configuracion
+
+        try:
+            cantidad = int(
+                campos["general"]["cantidad_inicial"].get()
+            )
+
+        except ValueError:
+            messagebox.showwarning(
+                "Configuración",
+                "La cantidad inicial debe ser un número entero.",
+                parent=self.root
+            )
+            return None
+
+        configuracion = {
+            "version_esquema": self.configuracion["version_esquema"],
+
+            "negocio": {
+                clave: variable.get()
+                for clave, variable in campos["negocio"].items()
+            },
+
+            "pdf": {
+                clave: variable.get()
+                for clave, variable in campos["pdf"].items()
+            },
+
+            "exportacion": {
+                clave: variable.get()
+                for clave, variable in campos["exportacion"].items()
+            },
+
+            "general": {
+                "cantidad_inicial": cantidad,
+                "descuento_inicial": campos["general"][
+                    "descuento_inicial"
+                ].get()
+            }
+        }
+
+        validaciones = [
+            (
+                "Datos del negocio",
+                validar_datos_negocio,
+                "negocio"
+            ),
+            (
+                "Preferencias PDF",
+                validar_preferencias_pdf,
+                "pdf"
+            ),
+            (
+                "Preferencias de exportación",
+                validar_preferencias_exportacion,
+                "exportacion"
+            ),
+            (
+                "Preferencias generales",
+                validar_preferencias_generales,
+                "general"
+            )
+        ]
+
+        for titulo, validador, seccion in validaciones:
+
+            if not validador(configuracion[seccion]):
+
+                messagebox.showwarning(
+                    "Configuración inválida",
+                    f"Revisa los valores de la sección: {titulo}.",
+                    parent=self.root
+                )
+
+                return None
+
+        return configuracion
+
+    def guardar_configuracion_interfaz(self):
+
+        configuracion = self.recopilar_configuracion()
+
+        if configuracion is None:
+            return
+
+        confirmar = messagebox.askyesno(
+            "Guardar configuración",
+            "¿Deseas guardar los cambios realizados?",
+            parent=self.root
+        )
+
+        if not confirmar:
+            return
+
+        resultado, error = guardar_configuracion(
+            configuracion
+        )
+
+        if not resultado:
+
+            messagebox.showerror(
+                "Error de configuración",
+                error or "No fue posible guardar la configuración.",
+                parent=self.root
+            )
+
+            return
+
+        self.configuracion = configuracion
+
+        messagebox.showinfo(
+            "Configuración guardada",
+            "Los cambios se guardaron correctamente.",
+            parent=self.root
+        )
+
+    def restaurar_configuracion_interfaz(self):
+
+        confirmar = messagebox.askyesno(
+            "Restaurar configuración",
+            "¿Deseas restaurar los valores predeterminados?\n\n"
+            "Se perderán las preferencias personalizadas "
+            "y los cambios sin guardar.",
+            parent=self.root
+        )
+
+        if not confirmar:
+            return
+
+        resultado, configuracion, error = (
+            restaurar_configuracion()
+        )
+
+        if not resultado:
+
+            messagebox.showerror(
+                "Error de configuración",
+                error or "No fue posible restaurar la configuración.",
+                parent=self.root
+            )
+
+            return
+
+        self.configuracion = configuracion
+
+        for seccion, campos in self.campos_configuracion.items():
+
+            for clave, variable in campos.items():
+
+                variable.set(
+                    configuracion[seccion][clave]
+                )
+
+        messagebox.showinfo(
+            "Configuración restaurada",
+            "Los valores predeterminados se restauraron correctamente.",
+            parent=self.root
+        )
+
+    def seleccionar_carpeta_configuracion(self, variable):
+
+        carpeta = filedialog.askdirectory(
+            parent=self.root,
+            title="Seleccionar carpeta de exportación",
+            mustexist=True
+        )
+
+        if carpeta:
+            variable.set(carpeta)
+
 
 
 # ==============================

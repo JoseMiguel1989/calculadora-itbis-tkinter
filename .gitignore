@@ -39,3 +39,9 @@ prueba_reportlab.pdf
 
 # Archivos de pruebas de exportacion PDF V4.3
 pruebas_pdf_v43/
+
+# Archivos de configuracion local V4.4
+/configuracion.json
+
+# Archivos temporales de configuracion V4.4
+/.configuracion_*.tmp
