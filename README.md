@@ -1,10 +1,10 @@
-# Calculadora de ITBIS - República Dominicana (V4.3)
+# Calculadora de ITBIS - República Dominicana (V4.4)
 
 ## Descripción
 
 Aplicación de escritorio desarrollada en Python con Tkinter para calcular el ITBIS (18 %) y los descuentos aplicables a múltiples productos.
 
-La versión 4.3 incorpora la exportación de facturas a documentos PDF directamente desde la interfaz gráfica mediante ReportLab. Los documentos incluyen un diseño profesional, identificación de la factura, fecha de generación, detalle de productos, resumen de importes y una nota informativa sobre su validez fiscal.
+La versión 4.3 incorporó la exportación de facturas a documentos PDF directamente desde la interfaz gráfica mediante ReportLab. Los documentos incluyen un diseño profesional, identificación de la factura, fecha de generación, detalle de productos, resumen de importes y una nota informativa sobre su validez fiscal.
 
 La exportación PDF admite documentos multipágina, ajuste dinámico del tamaño de fuente para importes monetarios, protección contra sobrescritura de archivos existentes y manejo de errores durante la generación y publicación de documentos.
 
@@ -18,7 +18,15 @@ La aplicación permite registrar, consultar, buscar, editar y eliminar facturas,
 
 El proyecto reutiliza la lógica de cálculo, validación y gestión de archivos desarrollada en las versiones anteriores.
 
-La versión 4.3 cuenta con 100 pruebas automatizadas superadas satisfactoriamente, incluyendo 17 pruebas específicas para la exportación PDF.
+La versión 4.4 incorpora un módulo de configuración persistente mediante archivos JSON y una sección de configuración en la interfaz gráfica.
+
+Permite gestionar los datos del negocio, validar las preferencias de la aplicación, guardar la configuración y restaurar los valores predeterminados.
+
+La exportación PDF integra los datos comerciales del negocio, incluyendo nombre, RNC, dirección, teléfono y correo electrónico. Su visualización es configurable y los campos vacíos se omiten automáticamente.
+
+Se mantiene la compatibilidad con las llamadas anteriores de exportación PDF, la precisión de los cálculos monetarios y los mecanismos de protección de los archivos originales.
+
+La versión 4.4 cuenta con 395 pruebas automatizadas superadas satisfactoriamente, sin errores ni fallos.
 
 ## Características
 
@@ -102,6 +110,33 @@ El mecanismo de guardado seguro reduce el riesgo de pérdida de información ant
 - Aplicación del descuento antes del cálculo del ITBIS.
 - Manejo de errores durante las operaciones con archivos.
 
+### Configuración de la aplicación (V4.4)
+
+- Sección de configuración integrada en la interfaz gráfica.
+- Gestión de los datos comerciales del negocio.
+- Configuración del nombre, RNC, dirección, teléfono y correo electrónico.
+- Visualización configurable de los datos del negocio en documentos PDF.
+- Almacenamiento persistente mediante el archivo local `configuracion.json`.
+- Configuración predeterminada con esquema versionado.
+- Validación centralizada de los datos y preferencias.
+- Validación de rutas y directorios de exportación.
+- Detección de claves duplicadas en archivos JSON.
+- Guardado de la configuración mediante archivos temporales.
+- Restauración de los valores predeterminados.
+- Detección de cambios pendientes de guardar.
+- Confirmación al abandonar la configuración con cambios sin guardar.
+- Selección de carpetas mediante cuadros de diálogo.
+- Exclusión de la configuración local y sus archivos temporales del control de versiones.
+
+El esquema de configuración se organiza en cuatro categorías:
+
+- Datos del negocio.
+- Preferencias PDF.
+- Preferencias de exportación.
+- Preferencias generales.
+
+La integración de los datos del negocio en la exportación PDF utiliza la configuración activa de la aplicación.
+
 ### Exportación de información
 
 #### Exportación CSV
@@ -126,7 +161,7 @@ Los archivos CSV incluyen las siguientes columnas:
 - itbis
 - total
 
-#### Exportación PDF (V4.3)
+#### Exportación PDF (V4.4)
 
 - Exportación individual de facturas a documentos PDF mediante ReportLab.
 - Exportación directamente desde la pantalla de facturas guardadas.
@@ -148,6 +183,18 @@ Los archivos CSV incluyen las siguientes columnas:
 - Limpieza de archivos temporales después de la exportación.
 - Conservación de las facturas originales en formato TXT.
 - Identificación del documento como documento de cálculo sin validez fiscal.
+- Integración de los datos comerciales del negocio mediante la configuración activa.
+- Visualización del nombre, RNC, dirección, teléfono y correo electrónico.
+- Bloque de datos del negocio con estilos visuales propios.
+- Visualización configurable mediante la preferencia `mostrar_datos_negocio`.
+- Omisión automática de los campos vacíos o compuestos únicamente por espacios.
+- Omisión del bloque comercial cuando no existen datos para mostrar.
+- Escape de caracteres especiales en los datos del negocio.
+- Adaptación de textos comerciales de longitud máxima.
+- Validación de la configuración antes de generar el documento.
+- Compatibilidad con llamadas anteriores de exportación PDF sin configuración explícita.
+- Independencia del archivo JSON local durante la exportación.
+- Conservación de la configuración original durante la generación del documento.
 
 ## Tecnologías utilizadas
 
@@ -169,6 +216,8 @@ Los archivos CSV incluyen las siguientes columnas:
 - pathlib: gestión de rutas de archivos.
 - datetime: gestión de fechas.
 - xml.sax.saxutils: escape de caracteres especiales.
+- json: almacenamiento, lectura y validación de la estructura de configuración.
+- re: validación de formatos mediante expresiones regulares.
 
 ### Bibliotecas externas
 
@@ -194,6 +243,7 @@ calculadora_itbis_v4/
 ├── calculos.py
 ├── validaciones.py
 ├── archivos.py
+├── configuracion.py
 ├── exportacion_pdf.py
 ├── requirements.txt
 ├── README.md
@@ -203,7 +253,10 @@ calculadora_itbis_v4/
     ├── test_archivos.py
     ├── test_calculos.py
     ├── test_validaciones.py
-    └── test_exportacion_pdf.py
+    ├── test_configuracion.py
+    ├── test_exportacion_pdf.py
+    ├── test_interfaz_configuracion.py
+    └── test_interfaz_exportacion_pdf.py
 ```
 
 ### Descripción de los archivos principales
@@ -213,6 +266,7 @@ calculadora_itbis_v4/
 - `calculos.py`: lógica de cálculos monetarios, descuentos e ITBIS.
 - `validaciones.py`: validación de datos de entrada.
 - `archivos.py`: gestión, lectura, escritura y exportación CSV de facturas.
+- `configuracion.py`: gestión, validación, persistencia y restauración de la configuración de la aplicación.
 - `exportacion_pdf.py`: generación y exportación de documentos PDF mediante ReportLab.
 - `requirements.txt`: dependencias externas del proyecto.
 - `README.md`: documentación del proyecto.
@@ -220,6 +274,12 @@ calculadora_itbis_v4/
 - `tests/`: pruebas automatizadas del proyecto.
 
 Las facturas TXT y la carpeta `exportaciones/` se generan localmente durante el uso de la aplicación y se excluyen del control de versiones mediante `.gitignore`.
+
+El archivo `configuracion.json` almacena localmente las preferencias de la aplicación y los datos del negocio.
+
+Este archivo y los archivos temporales de configuración `.configuracion_*.tmp` se excluyen del control de versiones para proteger la información local del usuario.
+
+El módulo `configuracion.py` proporciona los valores predeterminados de configuración cuando no existe un archivo JSON local.
 
 Los documentos y archivos utilizados durante las pruebas manuales de exportación PDF se almacenan en la carpeta `pruebas_pdf_v43/`, también excluida del control de versiones.
 
@@ -278,7 +338,17 @@ La interfaz cuenta con un panel lateral con las siguientes opciones:
 3. **Facturas guardadas:** permite consultar, editar, eliminar y exportar a PDF las facturas almacenadas.
 4. **Buscar factura:** permite localizar facturas por número o nombre.
 5. **Exportar CSV:** permite exportar una factura individual o generar un reporte consolidado.
-6. **Configuración:** sección reservada para futuras opciones de configuración de la aplicación (pendiente de implementación).
+6. **Configuración:** permite gestionar los datos del negocio y las preferencias de la aplicación, guardar los cambios y restaurar los valores predeterminados.
+
+   - Datos comerciales: nombre, RNC, dirección, teléfono y correo electrónico.
+   - Preferencias PDF.
+   - Preferencias de exportación.
+   - Preferencias generales.
+   - Visualización configurable de los datos del negocio en documentos PDF.
+   - Validación de los datos antes de guardar.
+   - Almacenamiento persistente mediante `configuracion.json`.
+   - Protección contra la pérdida accidental de cambios sin guardar.
+   - Restauración de la configuración predeterminada.
 
 ## Gestión y almacenamiento de facturas
 
@@ -318,7 +388,36 @@ La codificación UTF-8 con BOM facilita la apertura de los archivos mediante Mic
 
 ## Exportación PDF
 
-La versión 4.3 permite exportar facturas guardadas a documentos PDF mediante la biblioteca ReportLab, directamente desde la interfaz gráfica.
+La versión 4.3 incorporó la exportación de facturas guardadas a documentos PDF mediante la biblioteca ReportLab, directamente desde la interfaz gráfica.
+
+La versión 4.4 amplía esta funcionalidad mediante la integración de los datos comerciales del negocio y la configuración activa de la aplicación.
+
+### Configuración previa del negocio (V4.4)
+
+La incorporación de los datos comerciales al documento PDF es opcional.
+
+Para configurar estos datos:
+
+1. Acceder a la sección **Configuración** de la aplicación.
+2. Introducir los datos comerciales que se desean mostrar:
+   - Nombre del negocio.
+   - RNC.
+   - Dirección.
+   - Teléfono.
+   - Correo electrónico.
+3. Activar la opción para mostrar los datos del negocio en documentos PDF.
+4. Guardar los cambios de configuración.
+5. Acceder a la sección **Facturas guardadas** para realizar la exportación.
+
+### Comportamiento de los datos comerciales
+
+- Si la visualización está activada y existen datos comerciales, se incorporan al documento PDF.
+- Si solamente se han completado algunos campos, se muestran únicamente los campos disponibles.
+- Si todos los campos están vacíos, se omite el bloque de datos comerciales.
+- Si la visualización está desactivada, el bloque comercial no se incorpora al documento.
+- Los caracteres especiales se procesan de forma segura durante la generación del PDF.
+- Los datos comerciales se obtienen de la configuración activa de la aplicación.
+- La exportación no modifica el archivo de configuración ni la factura original.
 
 ### Procedimiento de exportación
 
@@ -376,18 +475,61 @@ python -c "import os, sys, tempfile, unittest; proyecto = os.getcwd(); sys.path.
 
 La ejecución en un directorio temporal evita que las pruebas sobrescriban o eliminen las facturas almacenadas en la carpeta del proyecto.
 
-La versión 4.3 cuenta con 100 pruebas automatizadas:
+La versión 4.4 cuenta con 395 pruebas automatizadas, distribuidas en siete módulos:
+
+| Módulo de pruebas | Cantidad |
+|---|---:|
+| `test_archivos.py` | 59 |
+| `test_calculos.py` | 5 |
+| `test_configuracion.py` | 203 |
+| `test_exportacion_pdf.py` | 41 |
+| `test_interfaz_configuracion.py` | 60 |
+| `test_interfaz_exportacion_pdf.py` | 8 |
+| `test_validaciones.py` | 19 |
+| **Total** | **395** |
+
+### Evolución de las pruebas automatizadas
+
+La versión 4.3 contaba con 100 pruebas automatizadas:
 
 - 70 pruebas heredadas de la versión 4.1.
 - 5 pruebas de guardado seguro de facturas editadas.
 - 8 pruebas de validación de nombres de productos.
-- 17 nuevas pruebas de generación y exportación de documentos PDF.
+- 17 pruebas de generación y exportación de documentos PDF.
+
+La versión 4.4 incrementa el conjunto de pruebas de 100 a 395, lo que representa un aumento de 295 pruebas y un crecimiento del 295 %.
 
 Las pruebas verifican los cálculos, las validaciones, la gestión de archivos, la generación y lectura de facturas, el guardado seguro y la exportación individual y consolidada a CSV.
 
+### Pruebas de configuración (V4.4)
+
+El módulo de configuración cuenta con 203 pruebas automatizadas.
+
+Las principales áreas de comprobación incluyen:
+
+- Configuración predeterminada.
+- Validación de los datos comerciales del negocio.
+- Validación de las preferencias PDF.
+- Validación de rutas y directorios.
+- Validación de las preferencias de exportación.
+- Validación de las preferencias generales.
+- Validación de la estructura de configuración.
+- Detección de claves duplicadas en JSON.
+- Carga y guardado de la configuración.
+- Restauración de los valores predeterminados.
+
+### Pruebas de integración con la interfaz gráfica (V4.4)
+
+- 60 pruebas relacionadas con la configuración desde la interfaz gráfica.
+- 8 pruebas relacionadas con la exportación PDF desde la interfaz gráfica.
+
+Las pruebas de exportación desde la interfaz verifican la selección de facturas, la cancelación del procedimiento, el manejo de errores, la exportación satisfactoria, la utilización de la configuración activa y la conservación de los datos originales.
+
 ### Pruebas específicas de exportación PDF
 
-Las nuevas pruebas verifican:
+El módulo `test_exportacion_pdf.py` cuenta con 41 pruebas automatizadas: 17 correspondientes a la versión 4.3 y 24 adicionales incorporadas en la versión 4.4.
+
+Las pruebas incorporadas en la versión 4.3 verifican:
 
 - Preparación de los datos de las facturas.
 - Exactitud de los cálculos monetarios.
@@ -403,6 +545,30 @@ Las nuevas pruebas verifican:
 - Limpieza de archivos temporales.
 - Generación de documentos multipágina con 50 productos.
 
+#### Pruebas adicionales de exportación PDF (V4.4)
+
+Las 24 pruebas adicionales se distribuyen en tres grupos:
+
+| Grupo de pruebas | Cantidad |
+|---|---:|
+| Generación del bloque de datos comerciales | 8 |
+| Validación y utilización de la configuración | 8 |
+| Integración de los datos comerciales en documentos PDF | 8 |
+| **Total** | **24** |
+
+Estas pruebas amplían las verificaciones relacionadas con:
+
+- Generación del bloque de datos comerciales.
+- Visualización opcional de los datos del negocio.
+- Omisión de campos comerciales vacíos.
+- Procesamiento seguro de caracteres especiales.
+- Utilización de la configuración proporcionada.
+- Compatibilidad con llamadas anteriores sin configuración explícita.
+- Manejo de configuraciones inválidas.
+- Integración de los datos comerciales durante la generación del PDF.
+
+Las 41 pruebas de este módulo forman parte del conjunto general de 395 pruebas automatizadas.
+
 Para ejecutar únicamente las pruebas de exportación PDF:
 
 ```powershell
@@ -413,7 +579,17 @@ Estas pruebas utilizan directorios temporales independientes para proteger las f
 
 ### Resultado general
 
-Las 100 pruebas automatizadas fueron superadas correctamente, sin errores ni fallos.
+Las 395 pruebas automatizadas de la versión 4.4 fueron superadas correctamente, sin errores ni fallos.
+
+Resultado de la ejecución aislada:
+
+```text
+Ran 395 tests in 3.860s
+
+OK
+```
+
+Las verificaciones adicionales de integridad confirmaron la conservación de las facturas originales y del archivo de configuración local.
 
 La interfaz gráfica y el diseño de los documentos PDF se verifican adicionalmente mediante pruebas manuales de funcionamiento.
 
@@ -479,41 +655,121 @@ Su desarrollo permite trabajar con:
 - Pruebas manuales de diseño y presentación de documentos.
 - Pruebas de regresión para conservar las funcionalidades existentes.
 
+### Aprendizajes incorporados en la versión 4.4
+
+- Diseño de sistemas de configuración persistente.
+- Serialización y deserialización de datos mediante JSON.
+- Definición de estructuras de configuración versionadas.
+- Validación de estructuras de datos anidadas.
+- Validación de campos mediante expresiones regulares.
+- Detección de claves duplicadas en documentos JSON.
+- Validación de rutas y directorios de exportación.
+- Gestión centralizada de preferencias de usuario.
+- Carga y restauración de configuraciones predeterminadas.
+- Guardado seguro de archivos de configuración.
+- Integración de formularios de configuración con Tkinter.
+- Sincronización de datos entre formularios y configuración.
+- Detección de modificaciones pendientes de guardar.
+- Utilización de cuadros de diálogo para seleccionar directorios.
+- Separación de responsabilidades entre configuración, interfaz gráfica y exportación.
+- Integración dinámica de datos comerciales en documentos PDF.
+- Generación condicional de bloques de contenido en ReportLab.
+- Compatibilidad con interfaces de programación existentes.
+- Pruebas unitarias de configuración y persistencia de datos.
+- Pruebas de integración entre la interfaz gráfica y los módulos de exportación.
+- Simulación de componentes gráficos mediante unittest.mock.
+- Verificación de integridad de archivos mediante hashes SHA-256.
+- Protección de datos originales durante las pruebas.
+- Ampliación y mantenimiento de conjuntos de pruebas de regresión.
+- Documentación técnica y mantenimiento incremental de versiones.
+
 ## Estado del proyecto
 
-**Versión 4.3** - Incorporación de la generación y exportación de facturas a documentos PDF desde la interfaz gráfica desarrollada con Tkinter, mediante la biblioteca ReportLab.
+**Versión 4.4** - Incorporación de un sistema de configuración persistente y personalización de documentos PDF mediante los datos comerciales del negocio.
 
-Esta versión permite generar documentos PDF con diseño profesional, identificación de la factura, fecha de generación, detalle de productos y resumen de importes.
+Esta versión incorpora un módulo independiente de configuración basado en JSON, con valores predeterminados, validaciones centralizadas, detección de claves duplicadas, guardado seguro y restauración de preferencias.
 
-Se incorpora la generación automática de documentos multipágina, la repetición de encabezados de tablas, el ajuste dinámico del tamaño de fuente y la conservación de la precisión decimal de los precios unitarios.
+La interfaz gráfica desarrollada con Tkinter permite administrar los datos comerciales del negocio y las preferencias de la aplicación, detectar modificaciones pendientes de guardar y seleccionar directorios mediante cuadros de diálogo.
 
-También se incorporan mecanismos de generación segura mediante archivos temporales, sincronización de archivos, protección contra sobrescritura y manejo de errores durante la generación y publicación de documentos PDF.
+La generación de documentos PDF mediante ReportLab permite incorporar opcionalmente los siguientes datos comerciales:
 
-Se mejora el manejo de errores de codificación durante la lectura de facturas TXT.
+- Nombre del negocio.
+- RNC.
+- Dirección.
+- Teléfono.
+- Correo electrónico.
 
-Se mantienen las funcionalidades de edición de facturas, guardado seguro y validación de nombres de productos incorporadas en la versión 4.2.
+Los campos comerciales vacíos se omiten automáticamente. Los caracteres especiales se procesan de forma segura y la visualización del bloque comercial puede desactivarse desde la configuración.
 
-Asimismo, se conservan las mejoras visuales, de usabilidad y productividad de la versión 4.1, junto con las funcionalidades de cálculo, gestión de archivos y exportación CSV desarrolladas en las versiones anteriores.
+La exportación PDF utiliza la configuración activa proporcionada por la interfaz gráfica y mantiene la compatibilidad con las llamadas anteriores que no proporcionan una configuración explícita.
 
-### Resultados de las pruebas
+Se conservan las funcionalidades de cálculo, gestión, consulta, búsqueda, edición y eliminación de facturas, así como la exportación individual y consolidada a CSV y la exportación a PDF.
 
-- Pruebas automatizadas ejecutadas: 100.
-- Pruebas superadas: 100.
-- Pruebas heredadas de la versión 4.2: 83.
-- Nuevas pruebas de exportación PDF: 17.
-- Errores y fallos: 0.
-- Porcentaje de pruebas superadas: 100 %.
-- Pruebas manuales de la interfaz gráfica: satisfactorias.
-- Generación de documentos PDF: verificada.
-- Generación de documentos multipágina: verificada.
-- Conservación de la precisión decimal: verificada.
-- Ajuste dinámico del tamaño de fuente: verificado.
-- Protección contra sobrescritura de archivos PDF: verificada.
-- Manejo de errores simulados de exportación: verificado.
-- Limpieza de archivos temporales en los escenarios probados: verificada.
-- Guardado seguro de facturas TXT: verificado.
-- Validación de nombres de productos: verificada.
+### Evolución de las versiones anteriores
+
+#### Versión 4.3
+
+- Generación y exportación de facturas a PDF mediante ReportLab.
+- Diseño profesional de documentos.
+- Generación automática de documentos multipágina.
+- Repetición de encabezados de tablas.
+- Ajuste dinámico del tamaño de fuente.
+- Conservación de la precisión decimal.
+- Generación segura mediante archivos temporales.
+- Sincronización de archivos y protección contra sobrescritura.
+- Manejo de errores durante la generación y publicación de documentos.
+- Mejoras en el manejo de errores de codificación de facturas TXT.
+- 100 pruebas automatizadas superadas.
+
+#### Versión 4.2
+
+- Edición de facturas existentes.
+- Guardado seguro de facturas editadas.
+- Validación de nombres de productos.
+- 83 pruebas automatizadas correspondientes al conjunto existente en esa versión.
+
+#### Versión 4.1 y versiones anteriores
+
+- Mejoras visuales, de usabilidad y productividad.
+- Interfaz gráfica desarrollada con Tkinter.
+- Cálculos monetarios mediante Decimal.
+- Gestión y almacenamiento de facturas TXT.
+- Consulta, búsqueda y eliminación de facturas.
+- Exportación individual y consolidada a CSV.
+- Desarrollo modular y pruebas automatizadas.
+
+### Resultados de las pruebas de la V4.4
+
+| Indicador | Resultado |
+|---|---:|
+| Pruebas automatizadas ejecutadas | 395 |
+| Pruebas superadas | 395 |
+| Errores | 0 |
+| Fallos | 0 |
+| Porcentaje de pruebas superadas | 100 % |
+| Módulos de pruebas | 7 |
+| Pruebas de configuración | 203 |
+| Pruebas de interfaz de configuración | 60 |
+| Pruebas de exportación PDF | 41 |
+| Pruebas de interfaz de exportación PDF | 8 |
+| Incremento de pruebas respecto a V4.3 | 295 |
+
+### Verificaciones de seguridad e integridad
+
+- Ejecución satisfactoria de las pruebas automatizadas en un directorio temporal.
+- Conservación de las facturas originales.
+- Conservación del archivo de configuración local.
+- Verificación de integridad mediante hashes SHA-256.
+- Generación de documentos PDF con datos comerciales completos.
+- Generación de documentos PDF con datos comerciales parciales.
+- Generación de documentos PDF sin visualización de datos comerciales.
+- Conservación de los documentos PDF generados durante las pruebas manuales.
+- Ausencia de archivos temporales PDF y JSON residuales en el entorno de pruebas verificado.
 - Compatibilidad verificada en Windows.
+
+### Consideraciones de uso
+
+El archivo configuracion.json almacena las preferencias locales del usuario y se encuentra excluido del control de versiones para evitar la publicación accidental de datos comerciales y configuraciones particulares.
 
 La aplicación conserva su finalidad educativa y de cálculo. Los documentos PDF generados no tienen validez fiscal.
 

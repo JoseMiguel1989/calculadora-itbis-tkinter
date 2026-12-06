@@ -22,6 +22,10 @@ from reportlab.platypus.doctemplate import LayoutError
 
 from archivos import leer_productos_factura
 from calculos import calcular_producto
+from configuracion import (
+    obtener_configuracion_predeterminada,
+    validar_configuracion
+)
 
 # ==============================
 # PALETA DE COLORES DEL PDF
@@ -128,7 +132,97 @@ def crear_estilos_pdf():
         )
     )
 
+    estilos.add(
+        ParagraphStyle(
+            name="PDFNegocioTitulo",
+            parent=estilos["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=11,
+            leading=15,
+            textColor=COLOR_ENCABEZADO,
+            alignment=TA_LEFT,
+            spaceAfter=6
+        )
+    )
+
+    estilos.add(
+        ParagraphStyle(
+            name="PDFNegocioTexto",
+            parent=estilos["Normal"],
+            fontName="Helvetica",
+            fontSize=10,
+            leading=14,
+            textColor=COLOR_TEXTO,
+            alignment=TA_LEFT,
+            spaceAfter=3,
+            splitLongWords=True
+        )
+    )
+
     return estilos
+
+def crear_bloque_datos_negocio(
+    configuracion,
+    estilos,
+    ancho_disponible
+):
+    if not configuracion["pdf"]["mostrar_datos_negocio"]:
+        return None
+
+    negocio = configuracion["negocio"]
+
+    campos = (
+        ("Nombre", "nombre"),
+        ("RNC", "rnc"),
+        ("Dirección", "direccion"),
+        ("Teléfono", "telefono"),
+        ("Correo", "correo")
+    )
+
+    datos = []
+
+    for etiqueta, clave in campos:
+        valor = negocio[clave].strip()
+
+        if valor:
+            datos.append((etiqueta, valor))
+
+    if not datos:
+        return None
+
+    contenido = [
+        Paragraph(
+            "DATOS DEL NEGOCIO",
+            estilos["PDFNegocioTitulo"]
+        )
+    ]
+
+    for etiqueta, valor in datos:
+        contenido.append(
+            Paragraph(
+                f"<b>{etiqueta}:</b> {escape(valor)}",
+                estilos["PDFNegocioTexto"]
+            )
+        )
+
+    bloque = Table(
+        [[contenido]],
+        colWidths=[ancho_disponible]
+    )
+
+    bloque.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), COLOR_FONDO),
+            ("BOX", (0, 0), (-1, -1), 0.5, COLOR_BORDE),
+            ("LEFTPADDING", (0, 0), (-1, -1), 12),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+            ("TOPPADDING", (0, 0), (-1, -1), 10),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ("VALIGN", (0, 0), (-1, -1), "TOP")
+        ])
+    )
+
+    return bloque
 
 def preparar_datos_factura(nombre_archivo):
 
@@ -282,7 +376,20 @@ def ajustar_tamano_fuente(
 
     return None
 
-def exportar_factura_pdf(nombre_archivo, ruta_destino):
+def exportar_factura_pdf(
+    nombre_archivo,
+    ruta_destino,
+    configuracion=None
+):
+
+    if configuracion is None:
+        configuracion = obtener_configuracion_predeterminada()
+
+    if not validar_configuracion(
+        configuracion,
+        verificar_directorios=False
+    ):
+        return False
 
     try:
         ruta_origen = Path(nombre_archivo)
@@ -355,6 +462,16 @@ def exportar_factura_pdf(nombre_archivo, ruta_destino):
     elementos.append(encabezado)
 
     elementos.append(Spacer(1, 15))
+
+    bloque_negocio = crear_bloque_datos_negocio(
+        configuracion,
+        estilos,
+        documento.width - 12
+    )
+
+    if bloque_negocio is not None:
+        elementos.append(bloque_negocio)
+        elementos.append(Spacer(1, 15))
 
     identificacion = Table(
         [
@@ -619,7 +736,7 @@ def exportar_factura_pdf(nombre_archivo, ruta_destino):
 
     bloque_resumen.append(
         Paragraph(
-            "Generado por Calculadora de ITBIS V4.3",
+            "Generado por Calculadora de ITBIS V4.4",
             estilos["PDFPie"]
         )
     )

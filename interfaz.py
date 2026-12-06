@@ -54,7 +54,7 @@ class CalculadoraITBIS:
         self.configuracion_activa = False
         self.campos_configuracion = {}
 
-        self.root.title("Calculadora de ITBIS - V4.3")
+        self.root.title("Calculadora de ITBIS - V4.4")
         self.root.geometry("1100x700")
         self.root.minsize(900, 600)
         self.root.configure(bg=COLOR_FONDO)
@@ -397,7 +397,7 @@ class CalculadoraITBIS:
 
         tk.Label(
             self.panel_lateral,
-            text="VERSIÓN 4.3",
+            text="VERSIÓN 4.4",
             bg=COLOR_LATERAL,
             fg="#9FB2CC",
             font=("Segoe UI", 8)
@@ -1350,7 +1350,8 @@ class CalculadoraITBIS:
 
         resultado = exportar_factura_pdf(
             nombre_archivo,
-            ruta_destino
+            ruta_destino,
+            configuracion=self.configuracion
         )
 
         if not resultado:
